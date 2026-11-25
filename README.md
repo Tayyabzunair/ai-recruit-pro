@@ -44,7 +44,7 @@ User Query → Embedding (MiniLM) → ChromaDB Search (filtered by owner_id)
 
 ```bash
 # 1. Clone the repo
-git clone https://github.com/YOUR_USERNAME/ai-recruit-pro.git
+git clone https://github.com/Tayyabzunair/ai-recruit-pro.git
 cd ai-recruit-pro
 
 # 2. Create virtual environment
@@ -128,7 +128,7 @@ MIT License — feel free to use and adapt.
 
 ## 👨‍💻 Author
 
-**Muhammad Tayyab Zunair** — [LinkedIn](www.linkedin.com/in/mtayyabzunair) | [GitHub](https://github.com/Tayyabzunair)
+**Muhammad Tayyab Zunair** — [LinkedIn](https://www.linkedin.com/in/mtayyabzunair/) | [GitHub](https://github.com/Tayyabzunair)
 
 ---
 
