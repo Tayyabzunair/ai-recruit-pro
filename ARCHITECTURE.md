@@ -41,6 +41,8 @@ The first foundation step separates the hiring workflow operation from its HTTP 
 
 The application table has composite indexes for the job and stage combinations used by pipeline lists and follow-up filters. These are additive and are applied by `4d61cb9935a7_application_query_indexes`.
 
+The production container can now run the release migration, HTTP server and PostgreSQL task worker as distinct `PROCESS_ROLE` values. The default `all` mode preserves the compact Hugging Face deployment. A multi-process host can run one release job before independently scaling web and worker processes.
+
 Next implementation steps are asynchronous resume processing and private object storage, vector search with pgvector, interview scheduling and scorecards, operational telemetry, and billing. Organization and role design requires a dedicated security review before implementation.
 
 ## What changed

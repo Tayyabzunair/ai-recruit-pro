@@ -36,7 +36,18 @@ python deploy_space.py ai-recruit-pro --production \
 
 The deployer sends only release files and explicitly selected settings. It generates a Flask signing key, Fernet data key and monitoring token. Move the backup to the organization's secret manager, restrict access, and remove unneeded local copies. Protect the data key separately from the database backup. Losing it makes existing MFA seeds and queued work unreadable. Do not rotate it without re-encrypting those rows. Rotating SECRET_KEY invalidates sessions and outstanding account links.
 
-For self-hosting, provide FLASK_ENV=production, PUBLIC_ORIGIN (HTTPS, no trailing slash), DATABASE_URL, SECRET_KEY, DATA_KEY, MONITOR_TOKEN, MAIL_DEFAULT_SENDER, RESEND_API_KEY and RECRUITER_EMAILS. Space host variables supply the origin on Hugging Face. Keep one trusted TLS termination hop and verify host and forwarded scheme handling. The image runs one Gunicorn process group and one database worker under a non-root account. Run only one migrating instance during startup.
+For self-hosting, provide FLASK_ENV=production, PUBLIC_ORIGIN (HTTPS, no trailing slash), DATABASE_URL, SECRET_KEY, DATA_KEY, MONITOR_TOKEN, MAIL_DEFAULT_SENDER, RESEND_API_KEY and RECRUITER_EMAILS. Space host variables supply the origin on Hugging Face. Keep one trusted TLS termination hop and verify host and forwarded scheme handling.
+
+The image supports separate process roles through `PROCESS_ROLE`.
+
+| Role | Container behavior | Deployment use |
+| --- | --- | --- |
+| `release` | Applies database migrations and draft cleanup, then exits | Run once for each release before starting app processes |
+| `web` | Runs Gunicorn only | Scale HTTP capacity independently |
+| `worker` | Runs the PostgreSQL queue worker only | Scale email and indexing processing independently |
+| `all` | Applies migrations, then runs web and worker together | Hugging Face Spaces and compact single-container installs |
+
+`all` is the default and keeps the current Space behavior. For a multi-process deployment, run one `release` task, then start one or more `web` and `worker` processes with the same production configuration and database. The dedicated worker role is limited to production configuration.
 
 ## Acceptance and operations
 
