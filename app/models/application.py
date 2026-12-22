@@ -36,6 +36,8 @@ class Application(db.Model):
     # Raw resume text (for RAG indexing)
     resume_text = db.Column(db.Text)
     resume_filename = db.Column(db.String(255))
+    pdf = db.deferred(db.Column(db.LargeBinary))
+    embedding = db.deferred(db.Column(db.JSON))
     
     # AI Scoring
     match_score = db.Column(db.Float, default=0.0)  # 0-100
@@ -89,3 +91,15 @@ class Application(db.Model):
     
     def __repr__(self):
         return f'<Application {self.full_name} → {self.job.title if self.job else "?"}>'
+
+
+class ResumeDraft(db.Model):
+    """Short-lived private upload awaiting confirmation."""
+    __tablename__ = 'resume_drafts'
+    token = db.Column(db.String(64), primary_key=True)
+    user_id = db.Column(db.Integer, nullable=False)
+    job_id = db.Column(db.Integer, nullable=False)
+    expires_at = db.Column(db.DateTime, nullable=False, index=True)
+    pdf = db.Column(db.LargeBinary, nullable=False)
+    text = db.Column(db.Text, nullable=False)
+    summary = db.Column(db.Text)

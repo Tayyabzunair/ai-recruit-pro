@@ -1,7 +1,7 @@
 """
 Resume parsing service using PyMuPDF + Gemini AI.
 """
-import fitz  # PyMuPDF
+import pymupdf as fitz
 from loguru import logger
 from app.services.ai_service import AIService
 
@@ -15,18 +15,16 @@ class ResumeParser:
         Extract raw text from PDF using PyMuPDF (faster + more accurate than PyPDF2).
         """
         try:
-            doc = fitz.open(pdf_path)
-            text = ''
-            for page in doc:
-                text += page.get_text() + '\n'
-            doc.close()
-            
+            with fitz.open(stream=pdf_path, filetype='pdf') as doc:
+                if not doc.is_pdf or doc.needs_pass or not 1 <= len(doc) <= 30:
+                    raise ValueError()
+                text = ' '.join(page.get_text()[:10000] for page in doc)
             # Clean up
             text = ' '.join(text.split())  # Normalize whitespace
             logger.info(f'Extracted {len(text)} chars from PDF')
             return text
         except Exception as e:
-            logger.error(f'PDF extraction failed: {e}')
+            logger.error(f'PDF extraction failed: {type(e).__name__}')
             return ''
     
     @staticmethod
@@ -97,7 +95,13 @@ Return ONLY the JSON object:"""
         """Full parsing pipeline: PDF → text → AI → structured data."""
         text = cls.extract_text(pdf_path)
         if not text:
-            return cls._empty_data(), ''
+            raise ValueError('Invalid PDF')
         
-        data = cls.parse_with_ai(text)
+        try:
+            data = cls.parse_with_ai(text)
+            for key, value in data.items():
+                if key != 'experience_years' and not isinstance(value, str):
+                    data[key] = ''
+        except (ValueError, TypeError, AttributeError):
+            data = cls._empty_data()
         return data, text

@@ -2,7 +2,6 @@
 Sentence Transformer embedding service.
 Singleton pattern - loads model once, reuses across requests.
 """
-from sentence_transformers import SentenceTransformer
 from loguru import logger
 from flask import current_app
 
@@ -17,6 +16,7 @@ class EmbeddingService:
     def get_model(cls):
         """Lazy load model on first use."""
         if cls._model is None:
+            from sentence_transformers import SentenceTransformer
             model_name = current_app.config.get('EMBEDDING_MODEL', 'all-MiniLM-L6-v2')
             logger.info(f'Loading embedding model: {model_name} (first time may take 30s)...')
             cls._model = SentenceTransformer(model_name)
@@ -58,7 +58,7 @@ class EmbeddingService:
             result = embeddings.tolist()
             return result[0] if single else result
         except Exception as e:
-            logger.error(f'Embedding generation failed: {e}')
+            logger.error(f'Embedding generation failed: {type(e).__name__}')
             return [] if single else [[] for _ in texts]
     
     @classmethod

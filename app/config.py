@@ -26,19 +26,18 @@ class Config:
     SESSION_COOKIE_SAMESITE = 'Lax'
     
     # Upload
-    UPLOAD_FOLDER = os.path.join(BASE_DIR, 'app', 'static', 'uploads')
+    UPLOAD_FOLDER = os.path.join(BASE_DIR, 'instance', 'legacy_uploads')
     MAX_CONTENT_LENGTH = int(os.environ.get('MAX_UPLOAD_SIZE_MB', 10)) * 1024 * 1024
     ALLOWED_EXTENSIONS = {'pdf'}
     
     # AI
     GENAI_API_KEY = os.environ.get('GENAI_API_KEY')
-    GEMINI_MODEL = 'gemini-2.5-flash'
+    GEMINI_MODEL = os.getenv('GEMINI_MODEL', 'gemini-2.5-flash')
     EMBEDDING_MODEL = 'all-MiniLM-L6-v2'
     
-    # ChromaDB
-    CHROMA_PERSIST_DIR = os.environ.get('CHROMA_PERSIST_DIR') or \
-        os.path.join(BASE_DIR, 'chroma_db')
-    
+    SEMANTIC_SEARCH = os.getenv('SEMANTIC_SEARCH') == '1'
+    SQLALCHEMY_ENGINE_OPTIONS = {'pool_pre_ping': True}
+
     # Mail
     MAIL_SERVER = os.environ.get('MAIL_SERVER', 'smtp.gmail.com')
     MAIL_PORT = int(os.environ.get('MAIL_PORT', 587))
@@ -56,6 +55,10 @@ class DevelopmentConfig(Config):
 class ProductionConfig(Config):
     DEBUG = False
     SESSION_COOKIE_SECURE = True
+    REMEMBER_COOKIE_SECURE = True
+    REMEMBER_COOKIE_SAMESITE = 'Lax'
+    PREFERRED_URL_SCHEME = 'https'
+    TRUSTED_HOSTS = [os.environ['SPACE_HOST']] if os.getenv('SPACE_HOST') else None
     
     # Fix Render's postgres:// to postgresql://
     if Config.SQLALCHEMY_DATABASE_URI and \
@@ -65,8 +68,16 @@ class ProductionConfig(Config):
         )
 
 
+class DemoConfig(ProductionConfig):
+    DEMO = True
+    SQLALCHEMY_DATABASE_URI = 'sqlite:////tmp/recruit-demo.db'
+    MAIL_USERNAME = MAIL_PASSWORD = GENAI_API_KEY = None
+
+
 class TestingConfig(Config):
     TESTING = True
+    SEMANTIC_SEARCH = False
+    MAIL_USERNAME = GENAI_API_KEY = None
     SQLALCHEMY_DATABASE_URI = 'sqlite:///:memory:'
     WTF_CSRF_ENABLED = False
 
@@ -74,6 +85,7 @@ class TestingConfig(Config):
 config = {
     'development': DevelopmentConfig,
     'production': ProductionConfig,
+    'demo': DemoConfig,
     'testing': TestingConfig,
     'default': DevelopmentConfig,
 }

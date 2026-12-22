@@ -71,7 +71,7 @@
                     <div>
                         <div class="flex items-center gap-2 mb-2">
                             <i data-lucide="x-circle" class="w-4 h-4 text-red-600"></i>
-                            <span class="text-sm font-semibold text-slate-700">Missing Skills ({{ skill_analysis.missing|length }})</span>
+                            <span class="text-sm font-semibold text-slate-700">Skills not listed ({{ skill_analysis.missing|length }})</span>
                         </div>
                         <div class="flex flex-wrap gap-1.5">
                             {% for skill in skill_analysis.missing %}
@@ -128,7 +128,8 @@
                     </svg>
                     <div class="absolute text-3xl font-bold">{{ application.match_score|round|int }}%</div>
                 </div>
-                <div class="font-semibold text-slate-900">AI Match Score</div>
+                <div class="font-semibold text-slate-900">Match score at submission</div>
+                <p class="text-xs text-slate-500 mt-2">Up to 70 points for skill overlap, 20 baseline points and up to 10 for additional skills. Review the résumé before deciding.</p>
                 <div class="text-xs text-slate-500">Based on skills & experience</div>
             </div>
             

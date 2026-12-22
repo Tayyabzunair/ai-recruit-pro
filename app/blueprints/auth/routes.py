@@ -2,7 +2,7 @@
 Authentication routes.
 """
 from datetime import datetime
-from flask import render_template, redirect, url_for, flash, request
+from flask import render_template, redirect, url_for, flash, request, session
 from flask_login import login_user, logout_user, login_required, current_user
 from loguru import logger
 
@@ -29,16 +29,13 @@ def login():
                 flash('Your account has been deactivated.', 'danger')
                 return redirect(url_for('auth.login'))
             
+            session.clear()
             login_user(user, remember=form.remember_me.data)
             user.last_login = datetime.utcnow()
             db.session.commit()
             
-            logger.info(f'User logged in: {user.email}')
+            logger.info(f'User logged in: {user.id}')
             flash(f'Welcome back, {user.name}!', 'success')
-            
-            next_page = request.args.get('next')
-            if next_page:
-                return redirect(next_page)
             
             # Role-based redirect
             if user.is_owner:
@@ -46,7 +43,7 @@ def login():
             return redirect(url_for('candidate.dashboard'))
         
         flash('Invalid email or password.', 'danger')
-        logger.warning(f'Failed login attempt: {email}')
+        logger.warning('Failed login attempt')
     
     return render_template('auth/login.html', form=form)
 
@@ -68,22 +65,23 @@ def signup():
         db.session.add(user)
         db.session.commit()
         
-        logger.info(f'New user registered: {user.email} ({user.role})')
+        logger.info(f'New user registered: {user.id} ({user.role})')
         try:
             from app.services.email_service import EmailService
             EmailService.send_welcome(user)
         except Exception as e:
-            logger.error(f'Welcome email failed: {e}')
+            logger.error(f'Welcome email failed: {type(e).__name__}')
         flash('Account created successfully! Please login.', 'success')
         return redirect(url_for('auth.login'))
     
     return render_template('auth/signup.html', form=form)
 
 
-@auth_bp.route('/logout')
+@auth_bp.route('/logout', methods=['POST'])
 @login_required
 def logout():
-    logger.info(f'User logged out: {current_user.email}')
+    logger.info(f'User logged out: {current_user.id}')
     logout_user()
+    session.pop('chat_history', None)
     flash('You have been logged out.', 'info')
     return redirect(url_for('auth.login'))

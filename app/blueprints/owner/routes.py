@@ -156,7 +156,7 @@ def edit_job(job_id):
             return redirect(url_for('owner.jobs'))
         except Exception as e:
             db.session.rollback()
-            logger.error(f'Failed to update job {job.id}: {e}')
+            logger.error(f'Failed to update job {job.id}: {type(e).__name__}')
             flash('Failed to update job. Please try again.', 'danger')
 
     return render_template('owner/post_job.html', form=form, is_edit=True, job=job)
@@ -170,14 +170,8 @@ def delete_job(job_id):
     if job.posted_by_id != current_user.id:
         abort(403)
 
-    # Cleanup vector store before deleting
-    try:
-        from app.services.vector_store import VectorStore
-        for application in job.applications:
-            VectorStore.delete_application(application.id)
-    except Exception as e:
-        logger.warning(f'Vector store cleanup failed for job {job.id}: {e}')
-
+    from app.models.application import ResumeDraft
+    ResumeDraft.query.filter_by(job_id=job.id).delete()
     title = job.title
     db.session.delete(job)
     db.session.commit()
@@ -265,7 +259,7 @@ def update_status(app_id):
     new_status = request.form.get('status')
     if new_status not in ApplicationStatus.ALL:
         flash('Invalid status.', 'danger')
-        return redirect(request.referrer or url_for('owner.candidates'))
+        return redirect(url_for('owner.candidates'))
 
     # Capture old status BEFORE updating
     old_status = application.status
@@ -283,10 +277,10 @@ def update_status(app_id):
             from app.services.email_service import EmailService
             EmailService.send_status_update(application, old_status, new_status)
         except Exception as e:
-            logger.error(f'Status email failed: {e}')
+            logger.error(f'Status email failed: {type(e).__name__}')
 
     flash(f'Status updated to "{new_status}".', 'success')
-    return redirect(request.referrer or url_for('owner.candidates'))
+    return redirect(url_for('owner.candidates'))
 
 
 @owner_bp.route('/resume/<int:app_id>')
@@ -297,8 +291,15 @@ def view_resume(app_id):
     if application.job.posted_by_id != current_user.id:
         abort(403)
 
+    if application.pdf:
+        from flask import send_file
+        from io import BytesIO
+        return send_file(BytesIO(application.pdf), mimetype='application/pdf',
+                         download_name='resume.pdf', as_attachment=True)
+    if not application.resume_filename:
+        abort(404)
     return send_from_directory(
         current_app.config['UPLOAD_FOLDER'],
         application.resume_filename,
-        as_attachment=False
+        as_attachment=True
     )

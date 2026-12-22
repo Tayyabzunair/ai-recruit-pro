@@ -1,18 +1,22 @@
 """
 Candidate blueprint routes - browse jobs, apply, track applications.
 """
-import os
+import secrets
+from datetime import date, datetime, timedelta
+from sqlalchemy.exc import IntegrityError
+from email_validator import validate_email, EmailNotValidError
+from app.models.application import ResumeDraft
 from flask import render_template, redirect, url_for, flash, request, abort, current_app
 from flask_login import current_user
 from sqlalchemy import desc, or_
 from loguru import logger
 
 from app.blueprints.candidate import candidate_bp
-from app.extensions import db, csrf
+from app.extensions import db
 from app.models.job import Job
 from app.models.application import Application, ApplicationStatus
 from app.utils.decorators import candidate_required
-from app.utils.validators import allowed_file, safe_filename
+from app.utils.validators import allowed_file
 from app.services.resume_parser import ResumeParser
 from app.services.matcher import SkillMatcher
 
@@ -21,7 +25,7 @@ from app.services.matcher import SkillMatcher
 @candidate_required
 def dashboard():
     """Candidate main dashboard."""
-    recent_jobs = Job.query.filter_by(is_active=True).order_by(desc(Job.created_at)).limit(6).all()
+    recent_jobs = Job.query.filter_by(is_active=True).filter(or_(Job.deadline.is_(None), Job.deadline >= date.today())).order_by(desc(Job.created_at)).limit(6).all()
 
     my_apps = Application.query.filter_by(user_id=current_user.id).order_by(
         desc(Application.applied_at)
@@ -59,7 +63,7 @@ def jobs():
     location = request.args.get('location', '').strip()
     job_type = request.args.get('type', '')
 
-    query = Job.query.filter_by(is_active=True)
+    query = Job.query.filter_by(is_active=True).filter(or_(Job.deadline.is_(None), Job.deadline >= date.today()))
 
     if search:
         query = query.filter(or_(
@@ -102,7 +106,7 @@ def apply(job_id):
     """Upload resume to apply."""
     job = Job.query.get_or_404(job_id)
 
-    if not job.is_active:
+    if not job.is_active or job.is_expired:
         flash('This job is no longer accepting applications.', 'warning')
         return redirect(url_for('candidate.jobs'))
 
@@ -125,26 +129,24 @@ def apply(job_id):
             flash('Only PDF files are allowed.', 'danger')
             return redirect(request.url)
 
-        filename = safe_filename(file.filename, current_user.id)
-        filepath = os.path.join(current_app.config['UPLOAD_FOLDER'], filename)
-
+        if current_app.config['GENAI_API_KEY'] and request.form.get('ai_consent') != 'yes':
+            abort(400)
+        pdf = file.read()
         try:
-            file.save(filepath)
-            logger.info(f'Resume saved: {filename}')
-
-            data, raw_text = ResumeParser.parse(filepath)
-
-            return render_template('candidate/confirm_application.html',
-                                   job=job,
-                                   data=data,
-                                   raw_text=raw_text,
-                                   filename=filename)
-        except Exception as e:
-            logger.error(f'Resume processing failed: {e}')
-            flash('Failed to process resume. Please try again.', 'danger')
-            if os.path.exists(filepath):
-                os.remove(filepath)
+            data, raw_text = ResumeParser.parse(pdf)
+        except ValueError:
+            flash('Upload a readable, unencrypted PDF with text (up to 30 pages).', 'danger')
             return redirect(request.url)
+
+        now = datetime.utcnow()
+        ResumeDraft.query.filter(ResumeDraft.expires_at <= now).delete()
+        draft = ResumeDraft(token=secrets.token_hex(32), user_id=current_user.id,
+                            job_id=job.id, expires_at=now + timedelta(minutes=30),
+                            pdf=pdf, text=raw_text[:10000], summary=data['summary'])
+        db.session.add(draft)
+        db.session.commit()
+        return render_template('candidate/confirm_application.html',
+                               job=job, data=data, draft_token=draft.token)
 
     return render_template('candidate/apply.html', job=job)
 
@@ -161,8 +163,25 @@ def finalize_application():
         flash('Already applied to this job.', 'warning')
         return redirect(url_for('candidate.my_applications'))
 
-    skills = request.form.get('skills', '')
-    experience_years = float(request.form.get('experience_years', 0) or 0)
+    if not job.is_active or job.is_expired:
+        abort(409)
+    draft = ResumeDraft.query.filter_by(
+        token=request.form.get('draft_token', ''), user_id=current_user.id,
+        job_id=job.id).filter(ResumeDraft.expires_at > datetime.utcnow()).with_for_update().first()
+    if not draft:
+        abort(400, 'Upload expired or invalid. Please upload your PDF again.')
+    skills = request.form.get('skills', '').strip()
+    name = request.form.get('full_name', '').strip()
+    phone = request.form.get('phone', '').strip()
+    try:
+        email = validate_email(request.form.get('email', ''), check_deliverability=False).normalized
+        experience_years = float(request.form.get('experience_years', 0) or 0)
+    except (ValueError, EmailNotValidError):
+        abort(400)
+    if not (0 <= experience_years <= 100 and 0 < len(name) <= 150
+            and len(phone) <= 30 and len(email) <= 120 and 0 < len(skills) <= 3000
+            and len(request.form.get('education', '')) <= 2000):
+        abort(400)
 
     match_score = SkillMatcher.calculate_match(
         candidate_skills=skills,
@@ -173,30 +192,33 @@ def finalize_application():
     application = Application(
         user_id=current_user.id,
         job_id=job_id,
-        full_name=request.form.get('full_name'),
-        email=request.form.get('email'),
-        phone=request.form.get('phone'),
+        full_name=name, email=email, phone=phone,
         skills=skills,
         experience_years=experience_years,
         education=request.form.get('education'),
-        ai_summary=request.form.get('summary'),
-        resume_filename=request.form.get('filename'),
-        resume_text=request.form.get('raw_text', '')[:10000],
+        ai_summary=draft.summary,
+        pdf=draft.pdf,
+        resume_filename='resume.pdf',
+        resume_text=draft.text,
         match_score=match_score,
         status=ApplicationStatus.PENDING,
     )
 
     db.session.add(application)
-    db.session.commit()
+    db.session.delete(draft)
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        abort(409)
 
-    # 🌟 Auto-index to ChromaDB for RAG (non-critical)
     try:
         from app.services.vector_store import VectorStore
-        VectorStore.index_application(application)
-        db.session.commit()
-        logger.info(f'✅ Application {application.id} indexed to vector store')
-    except Exception as e:
-        logger.error(f'⚠️ Failed to index application {application.id}: {e}')
+        if VectorStore.index_application(application):
+            db.session.commit()
+    except Exception:
+        db.session.rollback()
+        logger.warning('Indexing deferred')
 
     # 🌟 Send notification emails (non-blocking, non-critical)
     try:
@@ -204,7 +226,7 @@ def finalize_application():
         EmailService.send_application_confirmation(application)
         EmailService.send_application_received(application)
     except Exception as e:
-        logger.error(f'Email notification failed: {e}')
+        logger.error(f'Email notification failed: {type(e).__name__}')
 
     logger.info(f'Application submitted: User {current_user.id} → Job {job_id}, score={match_score}')
     flash(f'Application submitted successfully! Match score: {match_score}%', 'success')
@@ -223,7 +245,7 @@ def my_applications():
 
     query = Application.query.filter_by(user_id=current_user.id)
 
-    if status_filter:
+    if status_filter in ApplicationStatus.ALL:
         query = query.filter_by(status=status_filter)
 
     # Paginate so template can use .items / .pages / .has_prev / .has_next
@@ -231,20 +253,9 @@ def my_applications():
         page=page, per_page=10, error_out=False
     )
 
-    # Stats for the header cards (always over ALL apps, not filtered ones)
-    all_apps = Application.query.filter_by(user_id=current_user.id).all()
-    stats = {
-        'total': len(all_apps),
-        'pending': sum(1 for a in all_apps if a.status == ApplicationStatus.PENDING),
-        'shortlisted': sum(1 for a in all_apps if a.status == ApplicationStatus.SHORTLISTED),
-        'interview': sum(1 for a in all_apps if a.status == ApplicationStatus.INTERVIEW),
-        'hired': sum(1 for a in all_apps if a.status == ApplicationStatus.HIRED),
-        'rejected': sum(1 for a in all_apps if a.status == ApplicationStatus.REJECTED),
-    }
-
     return render_template('candidate/my_applications.html',
                            applications=applications,
-                           stats=stats,
+                           statuses=ApplicationStatus.ALL,
                            status_filter=status_filter)
 
 
@@ -264,19 +275,12 @@ def withdraw_application(application_id):
         return redirect(url_for('candidate.my_applications'))
 
     try:
-        # Best-effort vector store cleanup
-        try:
-            from app.services.vector_store import VectorStore
-            VectorStore.delete_application(application.id)
-        except Exception as e:
-            logger.warning(f'Vector store cleanup failed for app {application.id}: {e}')
-
         db.session.delete(application)
         db.session.commit()
         flash('Application withdrawn successfully.', 'success')
     except Exception as e:
         db.session.rollback()
-        logger.error(f'Withdraw failed: {e}')
+        logger.error(f'Withdraw failed: {type(e).__name__}')
         flash('Could not withdraw application. Please try again.', 'danger')
 
     return redirect(url_for('candidate.my_applications'))

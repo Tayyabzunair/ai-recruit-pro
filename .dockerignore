@@ -1,0 +1,10 @@
+*
+!app/
+!migrations/
+!requirements*.txt
+!run.py
+!start.sh
+app/static/uploads/
+**/__pycache__/
+**/*.pyc
+**/.env*

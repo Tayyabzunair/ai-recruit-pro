@@ -11,13 +11,47 @@ from app.extensions import db, migrate, login_manager, bcrypt, csrf, mail
 
 def create_app(config_name='development'):
     """Create and configure Flask app."""
-    app = Flask(__name__)
+    app = Flask(__name__, static_folder=None)
     app.config.from_object(config[config_name])
 
-    # Ensure folders exist
-    os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
-    os.makedirs(app.config['CHROMA_PERSIST_DIR'], exist_ok=True)
-    os.makedirs('logs', exist_ok=True)
+    if config_name in ('demo', 'production'):
+        if len(app.config['SECRET_KEY']) < 32:
+            raise RuntimeError('Set a random SECRET_KEY of at least 32 characters')
+        if config_name == 'production' and not app.config['SQLALCHEMY_DATABASE_URI'].startswith('postgresql://'):
+            raise RuntimeError('Production requires a persistent PostgreSQL DATABASE_URL')
+        if os.getenv('SPACE_HOST'):
+            from werkzeug.middleware.proxy_fix import ProxyFix
+            app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1)
+
+    @app.get('/healthz')
+    def live():
+        return {'status': 'ok'}
+
+    @app.get('/readyz')
+    def ready():
+        from sqlalchemy import text
+        try:
+            db.session.execute(text('SELECT embedding, pdf FROM applications LIMIT 0'))
+            db.session.execute(text('SELECT token FROM resume_drafts LIMIT 0'))
+        except Exception:
+            db.session.rollback()
+            return {'status': 'unavailable'}, 503
+        return {'status': 'ready'}
+
+    @app.cli.command('purge-drafts')
+    def purge_drafts():
+        from datetime import datetime
+        from app.models.application import ResumeDraft
+        ResumeDraft.query.filter(ResumeDraft.expires_at <= datetime.utcnow()).delete()
+        db.session.commit()
+
+    @app.after_request
+    def response_headers(response):
+        response.headers['Cache-Control'] = 'private, no-store'
+        response.headers['X-Content-Type-Options'] = 'nosniff'
+        response.headers['Referrer-Policy'] = 'same-origin'
+        response.headers['Content-Security-Policy'] = "frame-ancestors 'self' https://huggingface.co"
+        return response
 
     # Initialize extensions
     db.init_app(app)
@@ -32,7 +66,8 @@ def create_app(config_name='development'):
 
     @login_manager.user_loader
     def load_user(user_id):
-        return User.query.get(int(user_id))
+        user = db.session.get(User, int(user_id))
+        return user if user and user.is_active else None
 
     # Register blueprints
     from app.blueprints.auth import auth_bp
@@ -54,7 +89,6 @@ def create_app(config_name='development'):
     register_error_handlers(app)
 
     # Logging
-    logger.add('logs/app.log', rotation='10 MB', retention='30 days', level='INFO')
     logger.info(f'App created with config: {config_name}')
 
     return app
@@ -93,4 +127,4 @@ def register_error_handlers(app):
     def file_too_large(e):
         from flask import flash, redirect, request
         flash('File too large! Maximum size is 10MB.', 'danger')
-        return redirect(request.referrer or '/')
+        return 'Request too large', 413

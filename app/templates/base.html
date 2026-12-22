@@ -223,6 +223,11 @@ x-init="$watch('darkMode', val => localStorage.setItem('darkMode', val))">
         {% endif %}
     {% endwith %}
     
+    {% if config.DEMO %}
+    <div role="status" class="bg-amber-100 text-amber-950 text-center p-3 font-semibold">
+        Private demo · Synthetic data only · Records may disappear on restart · External AI and email disabled
+    </div>
+    {% endif %}
     <main>{% block content %}{% endblock %}</main>
     
     <script>

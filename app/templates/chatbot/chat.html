@@ -2,7 +2,7 @@
 {% block title %}AI Assistant | AI Recruit Pro{% endblock %}
 
 {% block head_extra %}
-<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
 <style>
 [x-cloak] { display: none !important; }
 
@@ -67,7 +67,7 @@
                     </div>
                     <div class="flex items-center gap-2">
                         <i data-lucide="database" class="w-3 h-3"></i>
-                        <span>{{ indexed_count }} candidates indexed</span>
+                        <span>{{ indexed_count }} applications available</span>
                     </div>
                 </div>
             </div>
@@ -93,11 +93,13 @@
                         <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                         Clear Chat
                     </button>
+                    {% if config.SEMANTIC_SEARCH %}
                     <button @click="reindex()" :disabled="reindexing"
                             class="w-full flex items-center gap-2 px-3 py-2 text-xs text-slate-700 hover:bg-slate-50 rounded-lg transition disabled:opacity-50">
                         <i data-lucide="refresh-cw" class="w-3.5 h-3.5" :class="reindexing ? 'animate-spin' : ''"></i>
                         <span x-text="reindexing ? 'Reindexing...' : 'Reindex Data'"></span>
                     </button>
+                    {% endif %}
                 </div>
             </div>
         </div>
@@ -159,7 +161,7 @@
                                     <i data-lucide="sparkles" class="w-4 h-4 text-white"></i>
                                 </div>
                                 <div class="flex-1 max-w-3xl">
-                                    <div class="bg-slate-50 rounded-2xl rounded-tl-sm px-4 py-3 msg-ai" x-html="msg.html"></div>
+                                    <div class="bg-slate-50 rounded-2xl rounded-tl-sm px-4 py-3 msg-ai" x-text="msg.html" style="white-space: pre-wrap"></div>
                                     
                                     <!-- Sources -->
                                     <template x-if="msg.sources && msg.sources.length > 0">
@@ -258,8 +260,8 @@ function chatApp() {
             try {
                 const response = await fetch('/chat/query', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ message: message })
+                    headers: { 'X-CSRFToken': '{{ csrf_token() }}', 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message, history: this.messages.slice(-5, -1).map(({role, content}) => ({role, content})) })
                 });
                 
                 const data = await response.json();
@@ -267,14 +269,14 @@ function chatApp() {
                 this.messages.push({
                     role: 'assistant',
                     content: data.reply || 'No response',
-                    html: marked.parse(data.reply || 'No response'),
+                    html: data.reply || data.error || 'No response',
                     sources: data.sources || []
                 });
             } catch (err) {
                 this.messages.push({
                     role: 'assistant',
                     content: '⚠️ Network error. Please try again.',
-                    html: '<p>⚠️ Network error. Please try again.</p>',
+                    html: '⚠️ Network error. Please try again.',
                     sources: []
                 });
             } finally {
@@ -286,7 +288,7 @@ function chatApp() {
         
         async clearChat() {
             if (!confirm('Clear all messages?')) return;
-            await fetch('/chat/reset', { method: 'POST' });
+            await fetch('/chat/reset', { method: 'POST', headers: { 'X-CSRFToken': '{{ csrf_token() }}' } });
             this.messages = [];
         },
         
@@ -294,7 +296,7 @@ function chatApp() {
             if (!confirm('Reindex all your applications? This may take a moment.')) return;
             this.reindexing = true;
             try {
-                const res = await fetch('/chat/reindex', { method: 'POST' });
+                const res = await fetch('/chat/reindex', { method: 'POST', headers: { 'X-CSRFToken': '{{ csrf_token() }}' } });
                 const data = await res.json();
                 alert(`✅ Reindexed ${data.indexed} applications!`);
             } catch (e) {
