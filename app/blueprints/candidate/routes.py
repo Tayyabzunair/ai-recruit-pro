@@ -340,3 +340,20 @@ def withdraw_application(application_id):
         flash('Could not withdraw application. Please try again.', 'danger')
 
     return redirect(url_for('candidate.my_applications'))
+
+
+@candidate_bp.post('/offers/<int:item_id>')
+@candidate_required
+def respond(item_id):
+    from app.models.application import HiringActivity
+    item = HiringActivity.query.join(Application).filter(
+        Application.user_id == current_user.id, HiringActivity.id == item_id,
+        HiringActivity.kind == 'Offer', HiringActivity.state == 'Published',
+        Application.status.notin_(['Rejected','Hired'])).with_for_update().first_or_404()
+    choice = request.form.get('choice')
+    if choice not in ('Accepted','Declined'):
+        abort(400)
+    item.state = choice
+    audit('offer_'+choice,item.application_id)
+    db.session.commit()
+    return redirect(url_for('candidate.my_applications'))

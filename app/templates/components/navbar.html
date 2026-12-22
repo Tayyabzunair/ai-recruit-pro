@@ -1,5 +1,5 @@
 {% set recruiter = current_user.is_owner %}
-{% set links = [('owner.dashboard','Overview','layout-dashboard'),('owner.pipeline','Pipeline','columns-3'),('owner.jobs','Job postings','briefcase-business'),('owner.candidates','Candidates','users'),('chatbot.chat_page','Assistant','messages-square'),('owner.team','Team','users')] if recruiter else [('candidate.dashboard','Overview','layout-dashboard'),('candidate.jobs','Find jobs','search'),('candidate.my_applications','My applications','files')] %}
+{% set links = [('owner.dashboard','Overview','layout-dashboard'),('owner.pipeline','Pipeline','columns-3'),('owner.jobs','Job postings','briefcase-business'),('owner.candidates','Candidates','users'),('chatbot.chat_page','Assistant','messages-square'),('owner.insights','Insights','calendar'),('owner.team','Team','users')] if recruiter else [('candidate.dashboard','Overview','layout-dashboard'),('candidate.jobs','Find jobs','search'),('candidate.my_applications','My applications','files')] %}
 <aside class="sidebar">
 {% include 'components/brand.html' %}
 <div class="kicker">{{ (g.team_name or 'Recruiter') if recruiter else 'Candidate' }} workspace</div>

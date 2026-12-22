@@ -31,6 +31,17 @@
                     </div>
                     <div class="flex-1">
                         <h3 class="font-bold text-slate-900">{{ app.job.title }}</h3>
+                        {% for item in app.activities if item.state in ['Scheduled','Published','Accepted','Declined'] %}
+                        <div class="my-3 border-t py-2">
+                        <strong>{{ item.kind }} · {{ item.state }}</strong>
+                        {% if item.starts %}{{ item.starts.strftime('%d %b %Y %H:%M UTC') }}{% endif %}
+                        <p class="whitespace-pre-wrap">{{ item.details }}</p>
+                        {% if item.state == 'Published' and app.status not in ['Rejected','Hired'] %}
+                        <form method="post" action="{{ url_for('candidate.respond',item_id=item.id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button class="inline-link mr-4" name="choice" value="Accepted">Accept offer</button>
+                        <button name="choice" value="Declined">Decline offer</button></form>{% endif %}
+                        </div>{% endfor %}
                         <p class="text-sm text-slate-600">{{ app.job.company }} · {{ app.job.location }}</p>
                         <div class="text-xs text-slate-400 mt-1">Applied {{ app.applied_at.strftime('%b %d, %Y') }}</div>
                     </div>

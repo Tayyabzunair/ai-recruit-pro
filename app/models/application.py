@@ -57,6 +57,8 @@ class Application(db.Model):
     next_action = db.Column(db.String(180))
     revision = db.Column(db.Integer, default=1, server_default='1', nullable=False)
     __mapper_args__ = {"version_id_col": revision, "version_id_generator": False}
+    activities = db.relationship('HiringActivity', cascade='all, delete-orphan',
+                                 order_by='HiringActivity.id.desc()')
     transitions = db.relationship('StageChange', cascade='all, delete-orphan',
                                   order_by='StageChange.id.desc()')
 
@@ -132,3 +134,16 @@ class StageChange(db.Model):
     previous = db.Column(db.String(30), nullable=False)
     stage = db.Column(db.String(30), nullable=False)
     changed_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
+
+class HiringActivity(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    application_id = db.Column(db.Integer, db.ForeignKey('applications.id'), nullable=False, index=True)
+    actor = db.Column(db.Integer, nullable=False)
+    kind = db.Column(db.String(20), nullable=False)
+    state = db.Column(db.String(20), nullable=False)
+    details = db.Column(db.Text, nullable=False)
+    starts = db.Column(db.DateTime, index=True)
+    scores = db.Column(db.JSON)
+    feedback = db.Column(db.Text)
+    created = db.Column(db.DateTime, default=datetime.utcnow)

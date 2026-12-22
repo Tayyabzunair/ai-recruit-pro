@@ -68,3 +68,18 @@ class Roadmap(unittest.TestCase):
             hits=VectorStore.search('Python',1)
             self.assertEqual([r['metadata']['application_id'] for r in hits],[1])
             self.assertAlmostEqual(hits[0]['similarity'],0.4)
+
+    def test_hiring(self):
+        path='/owner/candidates/1/activity'
+        self.client.post(path,data=dict(action='Interview',details='Meeting',starts='2099-05-01T13:00'))
+        self.assertIn(b'Meeting',self.client.get('/owner/candidates/1').data)
+        self.assertIn(b'Profile1',self.client.get('/owner/insights').data)
+        self.client.post(path,data=dict(action='Offer',details='Private terms'))
+        self.login(3)
+        self.assertNotIn(b'Private terms',self.client.get('/candidate/applications').data)
+        self.login(1)
+        self.client.post(path,data=dict(action='publish',id=2))
+        self.login(3)
+        self.assertIn(b'Private terms',self.client.get('/candidate/applications').data)
+        self.assertEqual(self.client.post('/candidate/offers/2',data=dict(choice='Accepted')).status_code,302)
+        self.assertEqual(self.client.post('/candidate/offers/2',data=dict(choice='Declined')).status_code,404)
