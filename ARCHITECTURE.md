@@ -1,6 +1,6 @@
 # Architecture and release notes
 
-The baseline at fdabbba is a Flask monolith. The browser receives Jinja HTML, styled at runtime with Tailwind and enhanced with Alpine, charts and other CDN scripts. The chat page also sends JSON. There is no independent frontend server, task queue or mobile API.
+The baseline at fdabbba is a Flask monolith. The browser receives Jinja HTML, styled with compiled Tailwind, local fonts and icons. The assistant uses a locally bundled Alpine runtime. The chat page also sends JSON. There is no independent frontend server, task queue or mobile API.
 
 ```mermaid
 flowchart LR
@@ -50,4 +50,4 @@ Chat history stays in browser memory and the client submits up to four prior mes
 - Restrict recruiter enrollment, verify addresses, add password recovery and MFA. Apply rate limits and quotas for sign-in, uploads, inference and reindexing.
 - Isolate PDF processing, scan files, limit decompression and memory, and move external calls into monitored jobs with retry policies. Email is currently best effort.
 - Establish retention, audit events, encrypted backups, restore tests and deletion procedures. Purge expired drafts regularly, including when the app is idle.
-- Bundle and pin browser assets, tighten content policy, review model quality, test accessibility and load, and validate the integration against the actual host.
+- Tighten content policy, review model quality, test accessibility and load, and validate the integration against the actual host.

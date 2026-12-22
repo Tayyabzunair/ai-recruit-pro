@@ -1,0 +1,25 @@
+<svg class="landscape" aria-hidden="true" viewBox="0 0 680 780" preserveAspectRatio="xMidYMax slice">
+<defs>
+<linearGradient id="sky" x2=".28" y2="1">
+ <stop stop-color="#073638"/><stop offset=".42" stop-color="#1c6763"/><stop offset=".68" stop-color="#90cfab"/><stop offset="1" stop-color="#e9f3ac"/>
+</linearGradient>
+<linearGradient id="sun" x2="0" y2="1">
+ <stop stop-color="#fff8c8"/><stop offset="1" stop-color="#ffe795"/>
+</linearGradient>
+<filter id="paper"><feTurbulence type="fractalNoise" baseFrequency=".62" numOctaves="3" stitchTiles="stitch"/></filter>
+</defs>
+<rect width="680" height="780" fill="url(#sky)"/>
+<circle cx="464" cy="415" r="82" fill="url(#sun)"/>
+<path fill="#77b7a0" d="M0 420Q70 390 128 437T270 462T454 474T680 406V780H0"/>
+<path fill="#4a9986" d="M0 420Q80 412 219 493T480 508T680 451V780H0"/>
+<path fill="#237b70" d="M0 539C139 551 190 447 338 500S540 560 680 519V780H0"/>
+<path fill="#145854" d="M0 470C170 456 249 666 513 569Q613 525 680 538V780H0"/>
+<path fill="#073d40" d="M0 643C220 697 332 578 463 569S610 494 680 499V780H0"/>
+<path fill="#062c30" d="M0 590C260 572 322 824 680 591V780H0"/>
+<g fill="none" stroke="#a8e5c6" stroke-width=".8" opacity=".45">
+{% for i in range(45) %}
+<path d="M-10 {{ 590+i*5 }} C260 {{ 568+i*6 }} 322 {{ 824+i*2 }} 700 {{ 576+i*8 }}"/>
+{% endfor %}
+</g>
+<rect width="680" height="780" filter="url(#paper)" opacity=".115" style="mix-blend-mode:screen"/>
+</svg>

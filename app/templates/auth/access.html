@@ -1,0 +1,51 @@
+{% macro entry(field, title, placeholder, autocomplete, secret=false) %}
+<div class="entry">
+<label for="{{ field.id }}">{{ title }}</label>
+<div class="relative">
+{{ field(placeholder=placeholder, autocomplete=autocomplete, class='control') }}
+{% if secret %}<button type="button" data-reveal aria-label="Show password" aria-pressed="false"><i data-lucide="eye"></i></button>{% endif %}
+</div>
+{% for error in field.errors %}<p role="alert">{{ error }}</p>{% endfor %}
+</div>
+{% endmacro %}
+<div class="access">
+<section class="entryside">
+{% include 'components/brand.html' %}
+<div class="accessform">
+<h1>{{ 'Create your account' if signup else 'Welcome back' }}</h1>
+<p>{{ 'Choose how you’ll use AI Recruit Pro.' if signup else 'Sign in to your AI Recruit Pro workspace.' }}</p>
+<form method="post">
+{{ form.hidden_tag() }}
+{% if signup %}
+<fieldset class="rolepick">
+<legend class="sr-only">Account type</legend>
+{% for value,title,icon in [('Candidate','Job seeker','user-round'),('Owner','Recruiter','briefcase-business')] %}
+<label><input type="radio" name="role" value="{{ value }}" {{ 'checked' if (form.role.data or request.args.get('role','Candidate')) == value }} required>
+<i data-lucide="{{ icon }}"></i>{{ title }}</label>
+{% endfor %}
+</fieldset>
+{{ entry(form.name, 'Full name','Your full name','name') }}
+{% endif %}
+{{ entry(form.email, 'Email address','you@company.com','email') }}
+{{ entry(form.password, 'Password', 'At least 8 characters' if signup else 'Enter your password', 'new-password' if signup else 'current-password', true) }}
+{% if signup %}
+{{ entry(form.confirm_password, 'Confirm password', 'Enter your password again','new-password', true) }}
+{% else %}
+<label class="remember">{{ form.remember_me() }} Keep me signed in</label>
+{% endif %}
+<button class="action wide">{{ 'Create account' if signup else 'Sign in' }} <i data-lucide="arrow-right"></i></button>
+</form>
+{% if config.DEMO and not signup %}
+<div class="switch"><a href="/">Explore the demo without signing in →</a></div>
+{% endif %}
+<div class="switch">{{ 'Already have an account?' if signup else 'New to AI Recruit Pro?' }}
+<a href="{{ url_for('auth.login' if signup else 'auth.signup') }}">{{ 'Sign in' if signup else 'Create an account' }}</a></div>
+</div>
+<small>© {{ current_year }} AI Recruit Pro</small>
+</section>
+<aside class="art">
+{% include 'components/landscape.html' %}
+<div class="artcopy"><h2>See where you<br>stand<span>.</span></h2>
+<p>From the first application to the final decision, follow every stage in one place.</p></div>
+</aside>
+</div>

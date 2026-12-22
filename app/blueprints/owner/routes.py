@@ -20,20 +20,16 @@ from app.utils.decorators import owner_required
 @owner_required
 def dashboard():
     """Owner main dashboard with stats."""
-    total_jobs = Job.query.filter_by(posted_by_id=current_user.id).count()
-    active_jobs = Job.query.filter_by(posted_by_id=current_user.id, is_active=True).count()
-
-    applications_q = Application.query.join(Job).filter(Job.posted_by_id == current_user.id)
-    total_applications = applications_q.count()
-
-    pending_count = applications_q.filter(Application.status == ApplicationStatus.PENDING).count()
-    shortlisted_count = applications_q.filter(Application.status == ApplicationStatus.SHORTLISTED).count()
-    hired_count = applications_q.filter(Application.status == ApplicationStatus.HIRED).count()
-
-    recent_applications = applications_q.order_by(desc(Application.applied_at)).limit(5).all()
-    top_candidates = applications_q.order_by(desc(Application.match_score)).limit(5).all()
-
-    seven_days_ago = datetime.utcnow() - timedelta(days=7)
+    active_jobs = Job.query.filter_by(posted_by_id=current_user.id, is_active=True).filter(
+        db.or_(Job.deadline.is_(None), Job.deadline >= datetime.utcnow().date())).count()
+    owned = Job.posted_by_id == current_user.id
+    counts = dict(db.session.query(Application.status, func.count(Application.id))
+                  .join(Job).filter(owned).group_by(Application.status).all())
+    recent_applications = (Application.query.join(Job).filter(owned)
+                           .order_by(desc(Application.applied_at)).limit(5).all())
+    today = datetime.utcnow().date()
+    days = [today - timedelta(days=i) for i in reversed(range(7))]
+    seven_days_ago = datetime.combine(days[0], datetime.min.time())
     daily_apps = db.session.query(
         func.date(Application.applied_at).label('date'),
         func.count(Application.id).label('count')
@@ -42,36 +38,16 @@ def dashboard():
         Application.applied_at >= seven_days_ago
     ).group_by(func.date(Application.applied_at)).all()
 
-    chart_labels = []
-    chart_values = []
-    for row in daily_apps:
-        chart_labels.append(str(row[0]))
-        chart_values.append(int(row[1]))
-
-    if not chart_labels:
-        chart_labels = ['No data yet']
-        chart_values = [0]
-
-    chart_data = {
-        'labels': chart_labels,
-        'values': chart_values,
-    }
-
-    return render_template('owner/dashboard.html',
-                           total_jobs=total_jobs,
-                           active_jobs=active_jobs,
-                           total_applications=total_applications,
-                           pending_count=pending_count,
-                           shortlisted_count=shortlisted_count,
-                           hired_count=hired_count,
+    totals = {str(day): count for day, count in daily_apps}
+    chart = [(day.strftime('%a'), totals.get(day.isoformat(), 0)) for day in days]
+    return render_template('owner/dashboard.html', active_jobs=active_jobs,
+                           total_applications=sum(counts.values()), counts=counts,
+                           pending_count=counts.get(ApplicationStatus.PENDING, 0),
+                           hired_count=counts.get(ApplicationStatus.HIRED, 0),
                            recent_applications=recent_applications,
-                           top_candidates=top_candidates,
-                           chart_data=chart_data)
+                           stages=ApplicationStatus.ALL, chart=chart,
+                           peak=max([1, *totals.values()]))
 
-
-# ============================================================
-# JOB MANAGEMENT
-# ============================================================
 
 @owner_bp.route('/jobs')
 @owner_required
@@ -204,10 +180,14 @@ def candidates():
     page = request.args.get('page', 1, type=int)
     status_filter = request.args.get('status', 'all')
     job_filter = request.args.get('job_id', type=int)
-    sort_by = request.args.get('sort', 'score')
+    sort_by = request.args.get('sort', 'date')
+    search = request.args.get('q', '').strip()[:120]
 
     query = Application.query.join(Job).filter(Job.posted_by_id == current_user.id)
 
+    if search:
+        query = query.filter(db.or_(*(column.icontains(search, autoescape=True) for column in (
+            Application.full_name, Application.email, Application.skills, Job.title))))
     if status_filter != 'all':
         query = query.filter(Application.status == status_filter)
     if job_filter:
@@ -227,7 +207,7 @@ def candidates():
                            owner_jobs=owner_jobs,
                            status_filter=status_filter,
                            job_filter=job_filter,
-                           sort_by=sort_by,
+                           sort_by=sort_by, search=search,
                            statuses=ApplicationStatus.ALL)
 
 
@@ -266,7 +246,7 @@ def update_status(app_id):
 
     application.status = new_status
     notes = request.form.get('notes')
-    if notes:
+    if notes is not None:
         application.notes = notes
 
     db.session.commit()
@@ -280,7 +260,7 @@ def update_status(app_id):
             logger.error(f'Status email failed: {type(e).__name__}')
 
     flash(f'Status updated to "{new_status}".', 'success')
-    return redirect(url_for('owner.candidates'))
+    return redirect(url_for('owner.candidate_detail', app_id=application.id))
 
 
 @owner_bp.route('/resume/<int:app_id>')

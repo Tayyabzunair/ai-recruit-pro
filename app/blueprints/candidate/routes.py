@@ -6,7 +6,7 @@ from datetime import date, datetime, timedelta
 from sqlalchemy.exc import IntegrityError
 from email_validator import validate_email, EmailNotValidError
 from app.models.application import ResumeDraft
-from flask import render_template, redirect, url_for, flash, request, abort, current_app
+from flask import render_template, redirect, url_for, flash, request, abort, current_app, session
 from flask_login import current_user
 from sqlalchemy import desc, or_
 from loguru import logger
@@ -21,11 +21,18 @@ from app.services.resume_parser import ResumeParser
 from app.services.matcher import SkillMatcher
 
 
+def visible_jobs():
+    examples = session.get('demo_examples')
+    if current_app.config.get('DEMO') and examples:
+        return Job.query.filter_by(posted_by_id=examples['recruiter'])
+    return Job.query
+
+
 @candidate_bp.route('/dashboard')
 @candidate_required
 def dashboard():
     """Candidate main dashboard."""
-    recent_jobs = Job.query.filter_by(is_active=True).filter(or_(Job.deadline.is_(None), Job.deadline >= date.today())).order_by(desc(Job.created_at)).limit(6).all()
+    recent_jobs = visible_jobs().filter_by(is_active=True).filter(or_(Job.deadline.is_(None), Job.deadline >= date.today())).order_by(desc(Job.created_at)).limit(6).all()
 
     my_apps = Application.query.filter_by(user_id=current_user.id).order_by(
         desc(Application.applied_at)
@@ -63,7 +70,7 @@ def jobs():
     location = request.args.get('location', '').strip()
     job_type = request.args.get('type', '')
 
-    query = Job.query.filter_by(is_active=True).filter(or_(Job.deadline.is_(None), Job.deadline >= date.today()))
+    query = visible_jobs().filter_by(is_active=True).filter(or_(Job.deadline.is_(None), Job.deadline >= date.today()))
 
     if search:
         query = query.filter(or_(
@@ -92,7 +99,7 @@ def jobs():
 @candidate_required
 def job_detail(job_id):
     """Job detail view."""
-    job = Job.query.get_or_404(job_id)
+    job = visible_jobs().filter(Job.id == job_id).first_or_404()
     already_applied = Application.query.filter_by(
         user_id=current_user.id, job_id=job_id
     ).first() is not None
@@ -104,7 +111,7 @@ def job_detail(job_id):
 @candidate_required
 def apply(job_id):
     """Upload resume to apply."""
-    job = Job.query.get_or_404(job_id)
+    job = visible_jobs().filter(Job.id == job_id).first_or_404()
 
     if not job.is_active or job.is_expired:
         flash('This job is no longer accepting applications.', 'warning')
@@ -156,7 +163,7 @@ def apply(job_id):
 def finalize_application():
     """Save the application after confirmation and auto-index to vector store."""
     job_id = request.form.get('job_id', type=int)
-    job = Job.query.get_or_404(job_id)
+    job = visible_jobs().filter(Job.id == job_id).first_or_404()
 
     existing = Application.query.filter_by(user_id=current_user.id, job_id=job_id).first()
     if existing:

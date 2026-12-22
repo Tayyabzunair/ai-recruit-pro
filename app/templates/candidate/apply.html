@@ -28,7 +28,7 @@
         </div>
     </div>
     
-    <div class="bg-white dark:bg-dark-100 rounded-2xl border border-slate-200 dark:border-slate-700 p-8" data-aos="fade-up">
+    <div class="bg-white dark:bg-dark-100 rounded-2xl border border-slate-200 dark:border-slate-700 p-8">
         <div class="text-center mb-6">
             <div class="inline-flex items-center gap-2 px-3 py-1 bg-primary-50 dark:bg-primary-500/10 text-primary-700 dark:text-primary-400 text-xs font-semibold rounded-full mb-3">
                 <i data-lucide="briefcase" class="w-3 h-3"></i> {{ job.title }}
@@ -42,7 +42,7 @@
             
             <label for="resume" class="block cursor-pointer">
                 <div class="border-2 border-dashed border-slate-300 dark:border-slate-600 rounded-2xl p-12 text-center hover:border-primary-500 hover:bg-primary-50/50 dark:hover:bg-primary-500/5 transition" id="drop-area">
-                    <div class="w-16 h-16 mx-auto bg-gradient-to-br from-primary-100 to-purple-100 dark:from-primary-500/20 dark:to-purple-500/20 rounded-2xl flex items-center justify-center mb-4">
+                    <div class="w-16 h-16 mx-auto bg-primary-600 dark:from-primary-500/20 dark:to-purple-500/20 rounded-2xl flex items-center justify-center mb-4">
                         <i data-lucide="cloud-upload" class="w-8 h-8 text-primary-600 dark:text-primary-400"></i>
                     </div>
                     <h3 class="font-semibold text-slate-900 dark:text-white mb-1">Click to upload PDF</h3>
@@ -67,9 +67,9 @@
             </label>
             {% endif %}
             <button type="submit" id="submit-btn" disabled
-                    class="w-full mt-6 py-3 bg-gradient-to-r from-primary-600 to-purple-600 text-white font-semibold rounded-xl shadow-lg shadow-primary-500/30 hover:scale-[1.02] transition-all disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 flex items-center justify-center gap-2">
+                    class="w-full mt-6 py-3 bg-primary-600 text-white font-semibold rounded-xl shadow-lg   transition-all disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 flex items-center justify-center gap-2">
                 <span id="btn-icon"><i data-lucide="sparkles" class="w-4 h-4"></i></span>
-                <span id="btn-text">Analyze with AI</span>
+                <span id="btn-text">Review application</span>
             </button>
         </form>
     </div>
@@ -108,7 +108,7 @@ form.addEventListener('submit', function() {
             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
         </svg>
     `;
-    btnText.textContent = 'AI is analyzing your resume...';
+    btnText.textContent = 'Reading your résumé…';
 });
 </script>
 {% endblock %}

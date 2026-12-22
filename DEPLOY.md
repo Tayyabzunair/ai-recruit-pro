@@ -10,7 +10,7 @@ hf auth login
 python deploy_space.py ai-recruit-pro-demo
 ```
 
-Use a write-capable account. Check the printed Space URL and build logs. Open the app directly in its own tab so the browser can set session cookies. Confirm the demo banner and test with synthetic PDFs only. The demo stores records in temporary SQLite and disables outgoing mail and Gemini. The default image uses keyword search. To include MiniLM set the Dockerfile SEMANTIC_SEARCH build argument default to 1 before building and allow for model downloads.
+Use a write-capable account. Check the printed Space URL and build logs. Open the app directly in its own tab so the browser can set session cookies. Confirm the demo banner and test with synthetic PDFs only. The home page offers recruiter and candidate demos with sample records. Sign out to switch roles. The demo stores records in temporary SQLite and disables outgoing mail and Gemini. The default image uses keyword search. To include MiniLM set the Dockerfile SEMANTIC_SEARCH build argument default to 1 before building and allow for model downloads.
 
 ## Production configuration
 

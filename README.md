@@ -34,3 +34,9 @@ Copy .env.example to .env for optional settings. With no API key the assistant a
 ## Maintainer
 
 [Muhammad Tayyab Zunair](https://github.com/Tayyabzunair) · [MIT license](LICENSE)
+
+## Interface development
+
+Compiled CSS, Inter, Lucide icons and Alpine are served from app/assets. To rebuild after template or style changes use Node 22 or later, run `npm ci --ignore-scripts` and then `npm run build`. Commit regenerated assets alongside the source changes. No Node runtime is needed on the server.
+
+In demo mode the home page opens sample recruiter and candidate workspaces with fictional records. Sign out and return to the home page to switch roles in the same browser. Data is temporary. Do not use personal information.

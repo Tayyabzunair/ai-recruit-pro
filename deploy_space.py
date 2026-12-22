@@ -29,7 +29,7 @@ def main():
     tracked = subprocess.check_output(['git', 'ls-files', '-z'], cwd=root).decode().split(chr(0))
     files = [f for f in tracked if f in {'README.md', 'LICENSE', 'Dockerfile', '.dockerignore',
              'requirements.txt', 'requirements-semantic.txt', 'run.py', 'start.sh'}
-             or (f.startswith(('app/', 'migrations/')) and f.endswith(('.py', '.html', '.mako', '.ini')))]
+             or f.startswith('app/assets/') or (f.startswith(('app/', 'migrations/')) and f.endswith(('.py', '.html', '.mako', '.ini')))]
     if 'Dockerfile' not in files:
         parser.error('Run in the committed deployment checkout')
     url = api.create_repo(repo_id=repo, repo_type='space', space_sdk='docker',

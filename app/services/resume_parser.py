@@ -81,12 +81,12 @@ Return ONLY the JSON object:"""
     @staticmethod
     def _empty_data():
         return {
-            'full_name': 'Not Found',
-            'email': 'Not Found',
-            'phone': 'Not Found',
+            'full_name': '',
+            'email': '',
+            'phone': '',
             'skills': '',
             'experience_years': 0.0,
-            'education': 'Not Found',
+            'education': '',
             'summary': '',
         }
     

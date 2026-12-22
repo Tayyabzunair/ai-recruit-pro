@@ -182,3 +182,27 @@ class Portal(unittest.TestCase):
         self.login(3)
         self.assertNotIn(b'Analyst', self.client.get('/candidate/jobs?q=SQL').data)
         self.assertEqual(self.client.get('/candidate/apply/2').status_code, 302)
+
+    def test_demo_isolation_and_search(self):
+        self.assertEqual(self.client.post('/demo/recruiter').status_code, 404)
+        from app.demo import enter_demo
+        demo = create_app('testing')
+        demo.add_url_rule('/demo/<role>', view_func=enter_demo, methods=['POST'])
+        with demo.app_context():
+            db.create_all()
+        client = demo.test_client()
+        page = client.post('/demo/recruiter', follow_redirects=True)
+        self.assertIn(b'Hiring overview', page.data)
+        page = client.get('/owner/candidates?q=Noor')
+        self.assertIn(b'Noor Rahman', page.data)
+        self.assertNotIn(b'Avery Morgan', page.data)
+        client.post('/auth/logout')
+        self.assertIn(b'My overview', client.post('/demo/candidate', follow_redirects=True).data)
+        with demo.app_context():
+            self.assertEqual(Job.query.count(), 4)
+
+    def test_local_assets(self):
+        for name in ['portal.css', 'icons.js', 'alpine.js', 'inter.woff2', 'mark.svg', 'portal.js']:
+            with self.client.get('/assets/' + name) as asset:
+                self.assertEqual(asset.status_code, 200)
+        self.assertEqual(self.client.get('/assets/uploads/cv.pdf').status_code, 404)

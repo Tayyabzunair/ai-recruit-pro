@@ -11,7 +11,7 @@ from app.extensions import db, migrate, login_manager, bcrypt, csrf, mail
 
 def create_app(config_name='development'):
     """Create and configure Flask app."""
-    app = Flask(__name__, static_folder=None)
+    app = Flask(__name__, static_folder='assets', static_url_path='/assets')
     app.config.from_object(config[config_name])
 
     if config_name in ('demo', 'production'):
@@ -47,7 +47,9 @@ def create_app(config_name='development'):
 
     @app.after_request
     def response_headers(response):
-        response.headers['Cache-Control'] = 'private, no-store'
+        from flask import request
+        if request.endpoint != 'static':
+            response.headers['Cache-Control'] = 'private, no-store'
         response.headers['X-Content-Type-Options'] = 'nosniff'
         response.headers['Referrer-Policy'] = 'same-origin'
         response.headers['Content-Security-Policy'] = "frame-ancestors 'self' https://huggingface.co"
@@ -81,6 +83,10 @@ def create_app(config_name='development'):
     app.register_blueprint(owner_bp, url_prefix='/owner')
     app.register_blueprint(candidate_bp, url_prefix='/candidate')
     app.register_blueprint(chatbot_bp, url_prefix='/chat')
+
+    if config_name == 'demo':
+        from app.demo import enter_demo
+        app.add_url_rule('/demo/<role>', view_func=enter_demo, methods=['POST'])
 
     # Template context processors
     register_context_processors(app)

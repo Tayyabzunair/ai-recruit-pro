@@ -76,7 +76,7 @@ class RAGService:
         
         if not results:
             return {
-                'answer': "I couldn't find any candidates matching your query. Either no one has applied yet, or your query doesn't match any indexed candidates.\n\n💡 **Tip:** Try posting jobs and waiting for applications, then ask me again!",
+                'answer': 'No matching applications. Try a specific skill, name or job title.',
                 'sources': [],
                 'query_type': 'candidates',
             }
@@ -158,7 +158,7 @@ Here are the REAL statistics from their account:
 
 Instructions:
 1. Answer in a friendly, professional tone
-2. Use **bold** for key numbers
+2. Use plain text for numbers
 3. Use bullet points if listing multiple items
 4. Give actionable insights if relevant
 5. Match the language style of the question (English/Roman Urdu)

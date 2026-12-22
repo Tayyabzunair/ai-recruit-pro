@@ -16,9 +16,9 @@
         <div class="lg:col-span-2 space-y-6">
             
             <!-- Profile Header -->
-            <div class="bg-white rounded-2xl border border-slate-200 p-6" data-aos="fade-up">
+            <div class="bg-white rounded-2xl border border-slate-200 p-6">
                 <div class="flex items-start gap-4">
-                    <div class="w-20 h-20 rounded-2xl bg-gradient-to-br from-primary-500 to-purple-600 flex items-center justify-center text-white text-3xl font-bold flex-shrink-0">
+                    <div class="w-20 h-20 rounded-2xl bg-primary-600 flex items-center justify-center text-white text-3xl font-bold flex-shrink-0">
                         {{ application.full_name[0].upper() if application.full_name else '?' }}
                     </div>
                     <div class="flex-1">
@@ -35,9 +35,9 @@
             
             <!-- AI Summary -->
             {% if application.ai_summary %}
-            <div class="bg-gradient-to-br from-primary-50 to-purple-50 rounded-2xl border border-primary-200 p-6" data-aos="fade-up">
+            <div class="bg-primary-600 rounded-2xl border border-primary-200 p-6">
                 <div class="flex items-center gap-2 mb-3">
-                    <div class="w-8 h-8 bg-gradient-to-br from-primary-500 to-purple-600 rounded-lg flex items-center justify-center">
+                    <div class="w-8 h-8 bg-primary-600 rounded-lg flex items-center justify-center">
                         <i data-lucide="sparkles" class="w-4 h-4 text-white"></i>
                     </div>
                     <h2 class="font-bold text-slate-900">AI Summary</h2>
@@ -47,7 +47,7 @@
             {% endif %}
             
             <!-- Skills Analysis -->
-            <div class="bg-white rounded-2xl border border-slate-200 p-6" data-aos="fade-up">
+            <div class="bg-white rounded-2xl border border-slate-200 p-6">
                 <h2 class="font-bold text-slate-900 mb-4 flex items-center gap-2">
                     <i data-lucide="target" class="w-5 h-5 text-primary-600"></i> Skills Analysis
                 </h2>
@@ -98,7 +98,7 @@
             </div>
             
             <!-- Education & Experience -->
-            <div class="bg-white rounded-2xl border border-slate-200 p-6" data-aos="fade-up">
+            <div class="bg-white rounded-2xl border border-slate-200 p-6">
                 <h2 class="font-bold text-slate-900 mb-4">Background</h2>
                 <div class="grid sm:grid-cols-2 gap-4">
                     <div>
@@ -117,7 +117,7 @@
         <div class="space-y-6">
             
             <!-- Match Score -->
-            <div class="bg-white rounded-2xl border border-slate-200 p-6 text-center" data-aos="fade-up">
+            <div class="bg-white rounded-2xl border border-slate-200 p-6 text-center">
                 {% set color = 'emerald' if application.match_score >= 80 else 'amber' if application.match_score >= 60 else 'red' %}
                 <div class="relative inline-flex items-center justify-center w-32 h-32 mb-3">
                     <svg class="w-32 h-32 transform -rotate-90">
@@ -130,11 +130,11 @@
                 </div>
                 <div class="font-semibold text-slate-900">Match score at submission</div>
                 <p class="text-xs text-slate-500 mt-2">Up to 70 points for skill overlap, 20 baseline points and up to 10 for additional skills. Review the résumé before deciding.</p>
-                <div class="text-xs text-slate-500">Based on skills & experience</div>
+
             </div>
             
             <!-- Actions -->
-            <div class="bg-white rounded-2xl border border-slate-200 p-6" data-aos="fade-up">
+            <div class="bg-white rounded-2xl border border-slate-200 p-6">
                 <h3 class="font-bold text-slate-900 mb-4">Update Status</h3>
                 <form method="POST" action="{{ url_for('owner.update_status', app_id=application.id) }}" class="space-y-3">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -144,20 +144,20 @@
                         {% endfor %}
                     </select>
                     <textarea name="notes" rows="3" placeholder="Add private notes..." class="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-primary-500 outline-none text-sm">{{ application.notes or '' }}</textarea>
-                    <button type="submit" class="w-full py-2.5 bg-gradient-to-r from-primary-600 to-purple-600 text-white rounded-xl font-semibold">
+                    <button type="submit" class="w-full py-2.5 bg-primary-600 text-white rounded-xl font-semibold">
                         Update
                     </button>
                 </form>
             </div>
             
             <!-- Resume -->
-            <div class="bg-white rounded-2xl border border-slate-200 p-6" data-aos="fade-up">
+            <div class="bg-white rounded-2xl border border-slate-200 p-6">
                 <h3 class="font-bold text-slate-900 mb-3 flex items-center gap-2">
                     <i data-lucide="file-text" class="w-5 h-5 text-red-600"></i> Resume
                 </h3>
                 <a href="{{ url_for('owner.view_resume', app_id=application.id) }}" target="_blank" 
                    class="flex items-center justify-center gap-2 w-full py-3 bg-red-50 text-red-700 rounded-xl font-semibold hover:bg-red-100 transition">
-                    <i data-lucide="external-link" class="w-4 h-4"></i> View PDF
+                    <i data-lucide="external-link" class="w-4 h-4"></i> Download PDF
                 </a>
             </div>
         </div>
