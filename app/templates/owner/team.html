@@ -4,27 +4,52 @@
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="{{ action }}"><input type="hidden" name="target" value="{{ target }}">
 {% endmacro %}
 {% block content %}{% include 'components/navbar.html' %}
-<div class="max-w-5xl mx-auto p-6 space-y-6">
-<h1 class="text-3xl font-bold">Team & access</h1>
-<section class="surface space-y-4"><h2 class="font-bold">{{ g.team_name }} · {{ g.access }}</h2>
-{% if g.access != 'Admin' %}<form method="post">{{ fields('switch',current_user.id) }}<button class="inline-link">Return to my workspace</button></form>{% endif %}
-{% for seat in memberships %}{% if seat.organization_id != g.workspace %}
-<form method="post">{{ fields('switch', seat.organization_id) }}<button class="inline-link">{{ 'Switch to' if seat.accepted else 'Accept invitation to' }} {{ seat.organization.name }} · {{ seat.role }} →</button></form>
-{% endif %}{% endfor %}
-{% if g.access == 'Admin' %}
-<form method="post" class="flex gap-3">{{ fields('name') }}<input aria-label="Organization name" class="control" name="name" value="{{ g.team_name }}" required maxlength="100"><button class="inline-link">Rename</button></form>
-{% endif %}</section>
-{% if g.access == 'Admin' %}
+{% macro choices(active='Viewer') %}
+{% for role in assignable %}<option value="{{ role }}" {% if active == role %}selected{% endif %}>{{ role }}</option>{% endfor %}
+{% endmacro %}
+<div class="desk team-access">
+<header class="pagehead"><div><h1>Team & access</h1>
+<p>{{ g.team_name }} · Your role is {{ g.access }}</p></div>
+{% if can('admin') %}
+<details class="rename"><summary class="linebtn">Rename workspace</summary>
+<form method="post">{{ fields('name') }}<input aria-label="Workspace name" class="control" name="name" value="{{ g.team_name }}" required maxlength="100"><button class="action">Save</button></form></details>
+{% else %}
+<form method="post">{{ fields('switch',current_user.id) }}<button class="linebtn">Return to my workspace</button></form>
+{% endif %}</header>
+{% for seat in memberships if seat.organization_id != g.workspace %}
+<form class="surface switch" method="post">{{ fields('switch', seat.organization_id) }}<strong>{{ seat.organization.name }} · {{ seat.role }}</strong>
+<button class="inline-link">{{ 'Switch workspace' if seat.accepted else 'Accept invitation' }} →</button></form>
+{% endfor %}
+{% if can('admin') %}
+<section class="surface roster">
+<h2>Members <span>{{ 1 + seats|length }}</span></h2>
+{% if config.DEMO %}<p>Invitations are disabled in the shared demo.</p>{% else %}
+<form method="post" class="invite">{{ fields('invite') }}
+<label>Verified recruiter email<input class="control" type="email" name="email" required placeholder="name@company.com"></label>
+<label>Workspace role<select class="control" name="role">{{ choices() }}</select></label>
+<button class="action">Invite member</button></form>
+<p>Invitations appear in the recipient’s Team tab.</p>{% endif %}
+<div class="member"><div class="person"><span class="avatar">{{ current_user.name[:1]|upper }}</span><div><strong>{{ current_user.name }} (you)</strong><small>{{ current_user.email }}</small></div></div>
+<span class="seat">Active</span><strong>Admin</strong></div>
+{% for seat in seats %}
+<div class="member">
+<div class="person"><span class="avatar">{{ seat.user.name[:1]|upper }}</span><div><strong>{{ seat.user.name }}</strong><small>{{ seat.user.email }}</small></div></div>
+<span class="seat {{ 'pending' if not seat.accepted }}">{{ 'Active' if seat.accepted else 'Pending' }}</span>
+<form method="post">{{ fields('role',seat.user_id) }}
+<select class="control" aria-label="Role for {{ seat.user.email }}" name="role">{{ choices(seat.role) }}</select>
+<button class="inline-link">Save</button></form>
+<form method="post" data-confirm="Remove this person from the workspace?">{{ fields('remove',seat.user_id) }}<button class="remove" aria-label="Remove {{ seat.user.email }}">Remove</button></form>
+</div>{% endfor %}</section>{% endif %}
+<section class="surface rights"><h2>Role permissions</h2>
+<p>Each role applies only to this workspace. Viewers can see candidate contact details and export summary counts.</p>
+<div class="rights-scroll" tabindex="0" role="region" aria-label="Compare permissions by role">
+<table><thead><tr><th scope="col">Permission</th>{% for role in roles %}<th scope="col" class="{{ 'mine' if role==g.access }}">{{ role }}</th>{% endfor %}</tr></thead>
+<tbody>{% for key,label in permissions.items() %}
+<tr><th scope="row">{{ label }}</th>{% for role,grants in roles.items() %}
+<td class="{{ 'mine' if role==g.access }}">{% if key in grants %}<span class="grant" aria-hidden="true">✓</span><span class="sr-only">Allowed</span>{% else %}<span aria-hidden="true">—</span><span class="sr-only">Denied</span>{% endif %}</td>
+{% endfor %}</tr>{% endfor %}</tbody></table></div></section>
 {% if plan %}<section class="surface space-y-3">
 <h2 class="font-bold">{{ plan }} plan</h2>
 <p>{{ usage }}{% if plan == 'Free' %} of {{ config.FREE_JOB_LIMIT }}{% endif %} active jobs</p>
 <form method="post">{{ fields('billing') }}<button class="inline-link">Manage subscription with Stripe →</button></form></section>{% endif %}
-<section class="surface space-y-4"><h2 class="font-bold">Workspace members</h2>
-<p>Viewers can read candidate profiles, download résumés and export reports. Recruiters can also edit jobs and applications.</p>
-{% if config.DEMO %}<p>Invitations are disabled in the shared demo.</p>{% else %}
-<form method="post" class="space-y-3">{{ fields('invite') }}
-<input class="control" type="email" name="email" required placeholder="Verified recruiter email">
-<select class="control" name="role"><option>Viewer</option><option>Recruiter</option></select>
-<button class="bg-primary-600 text-white rounded-xl px-4 py-2">Invite in app</button></form>{% endif %}
-{% for seat in seats %}<form class="flex justify-between border-t py-3" method="post">{{ fields('remove', seat.user_id) }}{{ seat.user.email }} · {{ seat.role }} · {{ 'Active' if seat.accepted else 'Pending' }}<button class="inline-link">Remove</button></form>{% endfor %}
-</section>{% endif %}</div>{% endblock %}
+</div>{% endblock %}

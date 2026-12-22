@@ -2,7 +2,7 @@
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="id" value="{{ id }}">
 {% endmacro %}
 {% set path=url_for('owner.activity',app_id=application.id) %}
-{% set writable=g.access!='Viewer' and application.status not in ['Rejected','Hired'] %}
+{% set writable=can('hire') and application.status not in ['Rejected','Hired'] %}
 <section class="surface space-y-4">
 <h2 class="font-bold">Interviews & offers</h2>
 {% if writable %}
@@ -20,8 +20,8 @@
 {% if item.scores %}{% for label,score in item.scores.items() %}<span class="mr-3">{{ label }} {{ score }}/5</span>{% endfor %}<p>{{ item.feedback }}</p>{% endif %}
 {% if writable %}
 <form method="post" action="{{ path }}">{{ fields(item.id) }}
-{% if item.state=='Draft' and g.access=='Admin' %}<button class="inline-link mr-4" name="action" value="publish">Approve and publish</button>{% endif %}
-{% if item.state in ['Scheduled','Draft'] or (item.state=='Published' and g.access=='Admin') %}<button name="action" value="cancel">Cancel {{ item.kind|lower }}</button>{% endif %}</form>
+{% if item.state=='Draft' and can('approve') %}<button class="inline-link mr-4" name="action" value="publish">Approve and publish</button>{% endif %}
+{% if item.state in ['Scheduled','Draft'] or (item.state=='Published' and can('approve')) %}<button name="action" value="cancel">Cancel {{ item.kind|lower }}</button>{% endif %}</form>
 {% if item.state=='Scheduled' %}<details><summary class="inline-link">Scorecard · available after start</summary>
 <form method="post" class="space-y-3" action="{{ path }}">{{ fields(item.id) }}
 {% for label in ['Skills','Communication','Problem solving'] %}<label>{{ label }}<input class="control" type="number" min="1" max="5" name="{{ label }}" required></label>{% endfor %}

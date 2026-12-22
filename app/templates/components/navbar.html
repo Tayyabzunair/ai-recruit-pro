@@ -4,7 +4,7 @@
 {% include 'components/brand.html' %}
 <div class="kicker">{{ (g.team_name or 'Recruiter') if recruiter else 'Candidate' }} workspace</div>
 <nav aria-label="Workspace">
-{% for endpoint,label,icon in links %}
+{% for endpoint,label,icon in links if endpoint != 'chatbot.chat_page' or can('review') %}
 <a class="navlink" href="{{ url_for(endpoint) }}" {% if request.endpoint == endpoint or (endpoint == 'owner.jobs' and request.endpoint in ['owner.post_job','owner.edit_job']) or (endpoint == 'owner.candidates' and request.endpoint=='owner.candidate_detail') or (endpoint == 'candidate.jobs' and request.endpoint in ['candidate.apply','candidate.job_detail']) %}aria-current="page"{% endif %}>
 <i data-lucide="{{ icon }}"></i>{{ label }}</a>
 {% endfor %}

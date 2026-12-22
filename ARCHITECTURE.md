@@ -45,7 +45,16 @@ The production container can now run the release migration, HTTP server and Post
 
 Production uploads enter the encrypted task queue by reference. The private SQL draft holds the upload for up to 30 minutes. The worker filters it before confirmation and runs optional extraction only with consent. An optional S3 archive stores encrypted PDFs after submission. Database reads remain available until the worker reads back and verifies the encrypted object. Deletion tasks survive the failed task purge.
 
-Each founder owns one workspace keyed by their original account ID. This preserves existing jobs. Accepted memberships let verified recruiters switch portfolios. Every owner and assistant request resolves membership again. Viewer seats can read all workspace data including PDFs and reports. Recruiters can edit hiring records. Only founders can invite, revoke and delete jobs.
+Each founder owns one workspace keyed by their original account ID. This preserves existing jobs. Accepted memberships let verified recruiters switch portfolios. Every owner and assistant request resolves membership again. The route map in `app/services/access.py` denies unmapped workspace endpoints and supplies the permissions table on Team. Only the founder is Admin. Membership changes take effect on the next request.
+
+| Role | Workspace access |
+| --- | --- |
+| Viewer | Profiles including contact details, pipeline, insights and aggregate CSV reports |
+| Recruiter | Viewer access plus private feedback, résumés, assistant, interviews, candidate updates, offer drafting and job management |
+| Hiring Manager | Viewer access plus private feedback, résumés, assistant, interviews, candidate updates, offer drafting, approval and withdrawal |
+| Admin | All permissions including membership, billing, reindexing and job deletion |
+
+The reporting API uses independent workspace credentials. Revoking a seat does not rotate those credentials.
 
 PostgreSQL retrieves a bounded set of keyword and optional vector hits within the workspace. Local ranking combines normalized cosine similarity with token overlap. The score measures retrieval relevance only.
 

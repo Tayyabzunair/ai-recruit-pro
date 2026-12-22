@@ -12,10 +12,10 @@
             <h1 class="text-3xl font-display font-bold text-slate-900 dark:text-white">Job Postings</h1>
             <p class="text-slate-600 dark:text-slate-400 mt-1">Manage your active job listings</p>
         </div>
-        <a href="{{ url_for('owner.post_job') }}" class="mt-4 sm:mt-0 inline-flex items-center gap-2 px-5 py-2.5 bg-primary-600 text-white rounded-xl font-semibold shadow-lg   transition">
+        {% if can('jobs') %}<a href="{{ url_for('owner.post_job') }}" class="mt-4 sm:mt-0 inline-flex items-center gap-2 px-5 py-2.5 bg-primary-600 text-white rounded-xl font-semibold shadow-lg   transition">
             <i data-lucide="plus" class="w-4 h-4"></i>
             Post New Job
-        </a>
+        </a>{% endif %}
     </div>
     
     <!-- Filter Tabs -->
@@ -73,7 +73,7 @@
                     
                     <!-- Actions -->
                     <div class="flex items-center gap-2 flex-shrink-0">
-                        <a href="{{ url_for('owner.edit_job', job_id=job.id) }}" class="p-2 text-slate-600 dark:text-slate-400 hover:text-primary-600 hover:bg-primary-50 dark:hover:bg-primary-500/10 rounded-lg transition" title="Edit">
+                        {% if can('jobs') %}<a href="{{ url_for('owner.edit_job', job_id=job.id) }}" class="p-2 text-slate-600 dark:text-slate-400 hover:text-primary-600 hover:bg-primary-50 dark:hover:bg-primary-500/10 rounded-lg transition" title="Edit">
                             <i data-lucide="edit-2" class="w-4 h-4"></i>
                         </a>
                         <form method="POST" action="{{ url_for('owner.toggle_job', job_id=job.id) }}" class="inline">
@@ -82,12 +82,13 @@
                                 <i data-lucide="{{ 'pause' if job.is_active else 'play' }}" class="w-4 h-4"></i>
                             </button>
                         </form>
-                        <form method="POST" action="{{ url_for('owner.delete_job', job_id=job.id) }}" class="inline" data-confirm="Delete this job and all its applications?">
+                        {% endif %}
+                        {% if can('admin') %}<form method="POST" action="{{ url_for('owner.delete_job', job_id=job.id) }}" class="inline" data-confirm="Delete this job and all its applications?">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <button type="submit" class="p-2 text-slate-600 dark:text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-lg transition" title="Delete">
                                 <i data-lucide="trash-2" class="w-4 h-4"></i>
                             </button>
-                        </form>
+                        </form>{% endif %}
                     </div>
                 </div>
             </div>
@@ -119,9 +120,9 @@
             <i data-lucide="briefcase" class="w-16 h-16 mx-auto text-slate-300 dark:text-slate-600 mb-4"></i>
             <h3 class="text-lg font-bold text-slate-700 dark:text-slate-200 mb-2">No jobs yet</h3>
             <p class="text-slate-500 dark:text-slate-400 mb-6">Create your first job posting to start hiring</p>
-            <a href="{{ url_for('owner.post_job') }}" class="inline-flex items-center gap-2 px-5 py-2.5 bg-primary-600 text-white rounded-xl font-semibold">
+            {% if can('jobs') %}<a href="{{ url_for('owner.post_job') }}" class="inline-flex items-center gap-2 px-5 py-2.5 bg-primary-600 text-white rounded-xl font-semibold">
                 <i data-lucide="plus" class="w-4 h-4"></i> Post Your First Job
-            </a>
+            </a>{% endif %}
         </div>
     {% endif %}
 </div>

@@ -8,7 +8,7 @@
 <div><h1>Recruiting assistant</h1>
 <p>{{ indexed_count }} applications · {{ "Gemini enabled" if config.GENAI_API_KEY else "Local search" }}</p></div>
 <div class="flex gap-2">
-{% if config.SEMANTIC_SEARCH %}<button class="linebtn" id="reindex">Reindex</button>{% endif %}
+{% if config.SEMANTIC_SEARCH and can('admin') %}<button class="linebtn" id="reindex">Reindex</button>{% endif %}
 <button class="linebtn" id="clear-chat" disabled><i data-lucide="rotate-ccw"></i> Clear</button>
 </div>
 </header>

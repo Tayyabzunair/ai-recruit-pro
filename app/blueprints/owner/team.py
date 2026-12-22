@@ -1,11 +1,18 @@
 from flask import abort, render_template, request, redirect, session, url_for, g, current_app, flash
 from flask_login import current_user
+from sqlalchemy.orm import joinedload
 from app.extensions import db
 from app.models import Organization, Membership, User
 from app.operations import audit
 from app.services import billing
+from app.services.access import ASSIGNABLE, PERMISSIONS, REQUIRED, ROLES, can
 from app.utils.decorators import owner_required
 from app.blueprints.owner import owner_bp
+
+
+@owner_bp.app_context_processor
+def permissions():
+    return dict(can=can)
 
 
 @owner_bp.before_app_request
@@ -21,9 +28,10 @@ def workspace():
             session.pop('workspace', None)
             abort(403)
         g.access = seat.role
-        if request.method == 'POST' and request.endpoint not in ('owner.team','chatbot.query'):
-            if g.access != 'Recruiter' or request.endpoint == 'owner.delete_job':
-                abort(403)
+        if seat.role not in ASSIGNABLE:
+            abort(403)
+    if not can(REQUIRED.get(request.endpoint)):
+        abort(403)
     org = db.session.get(Organization, g.workspace)
     g.team_name = org.name if org else current_user.name
 
@@ -38,12 +46,12 @@ def team():
         if action == 'switch':
             if target != uid:
                 seat = db.session.get(Membership, (target, uid))
-                if not seat:
+                if not seat or seat.role not in ASSIGNABLE:
                     abort(403)
                 seat.accepted = True
             session['workspace'] = target
             session.pop('chat_history', None)
-        elif g.workspace != uid:
+        elif not can('admin'):
             abort(403)
         elif action == 'billing':
             return redirect(billing.checkout(uid), code=303)
@@ -61,13 +69,24 @@ def team():
             if not user or not user.is_owner or user.id == uid or not user.is_verified:
                 flash('Choose another verified recruiter account.', 'warning')
                 return redirect(url_for('owner.team'))
-            if role not in ('Viewer','Recruiter'):
+            if role not in ASSIGNABLE:
                 abort(400)
             target = user.id
             if not db.session.get(Organization, uid):
                 db.session.add(Organization(id=uid, name=current_user.name[:100]))
                 db.session.flush()
-            db.session.merge(Membership(organization_id=uid,user_id=target,role=role,accepted=False))
+            if db.session.get(Membership, (uid, target)):
+                flash('This person already has a seat. Change their role in Members.', 'warning')
+                return redirect(url_for('owner.team'))
+            db.session.add(Membership(organization_id=uid,user_id=target,role=role,accepted=False))
+        elif action == 'role':
+            seat = Membership.query.filter_by(organization_id=uid,user_id=target).with_for_update().first_or_404()
+            role = request.form.get('role')
+            if role not in ASSIGNABLE:
+                abort(400)
+            if seat.role != role:
+                audit('role_' + seat.role + '_to_' + role, target)
+                seat.role = role
         elif action == 'remove':
             seat = Membership.query.filter_by(organization_id=uid,user_id=target).first_or_404()
             db.session.delete(seat)
@@ -79,5 +98,11 @@ def team():
     plan = None
     if uid == g.workspace and billing.enabled():
         plan = 'Team' if billing.paid(billing.subscriptions(db.session.get(Organization,uid))) else 'Free'
-    return render_template('owner/team.html', plan=plan, usage=billing.count(uid) if plan else 0, memberships=Membership.query.filter_by(user_id=uid).all(),
-                           seats=Membership.query.filter_by(organization_id=uid).all() if uid == g.workspace else [])
+    memberships = Membership.query.options(joinedload(Membership.organization)).filter_by(user_id=uid).all()
+    seats = []
+    if can('admin'):
+        seats = Membership.query.options(joinedload(Membership.user)).filter_by(
+            organization_id=uid).order_by(Membership.user_id).all()
+    return render_template('owner/team.html', roles=ROLES, assignable=ASSIGNABLE,
+                           permissions=PERMISSIONS, plan=plan, usage=billing.count(uid) if plan else 0,
+                           memberships=memberships, seats=seats)

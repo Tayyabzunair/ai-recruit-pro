@@ -286,3 +286,54 @@ button:disabled{opacity:.55;cursor:default}
 .pipeline .pagehead h1{font-size:27px}
 .pipeline .linebtn{font-size:12px;padding:6px 11px;min-height:35px}
 }
+
+/* Team membership and the permission matrix share the workspace palette. */
+.team-access{max-width:1200px}
+.team-access h2{font-size:18px;font-weight:620;letter-spacing:-.03em}
+.team-access h2 span,.team-access small,.team-access section>p{color:var(--muted);font-weight:400;font-size:13px}
+.team-access h2 span{margin-left:4px}
+.team-access section>p{margin:4px 0 16px}
+.team-access .member,.team-access .invite{display:grid;gap:16px;align-items:center}
+.team-access .member{grid-template-columns:minmax(200px,1fr) 90px 224px 72px;padding:16px 0;border-top:1px solid var(--line)}
+.team-access .member:last-child{padding-bottom:0}
+.team-access .member small{display:block;overflow-wrap:anywhere}
+.team-access .member .person>*{min-width:0}
+.team-access .member .avatar{flex:none}
+.team-access .member form,.team-access .rename form,.team-access .switch{display:flex;align-items:center;gap:12px}
+.team-access .switch{justify-content:space-between;flex-wrap:wrap}
+.team-access .invite{grid-template-columns:1fr 192px auto;align-items:end;margin:16px 0 8px}
+.team-access .invite label{font-size:13px;font-weight:550}
+.team-access .invite .control{margin-top:4px;font-weight:400}
+.team-access .seat{color:var(--teal);font-size:13px}
+.team-access .pending{color:#88551f}
+.team-access .remove{color:#983d32}
+.team-access .rename form{margin-top:8px}
+.team-access summary{cursor:pointer}
+.team-access .rights-scroll{overflow-x:auto}
+.team-access table{width:100%;min-width:660px;border-collapse:collapse;font-size:14px}
+.team-access td,.team-access th{padding:12px;text-align:center;border-bottom:1px solid var(--line)}
+.team-access th:first-child{text-align:left;padding-left:0}
+.team-access thead th{font-weight:600;font-size:13px}
+.team-access tbody th{font-weight:450}
+.team-access td{color:#758784;width:14%}
+.team-access .mine{background:#ecf6f3;color:var(--teal)}
+.team-access .grant{color:var(--teal);font-weight:700;font-size:16px}
+@media(max-width:1120px){
+.team-access .member{grid-template-columns:minmax(0,1fr) auto;gap:12px}
+.team-access .invite{grid-template-columns:1fr auto}
+.team-access .invite label:first-of-type{grid-column:1/-1}
+}
+@media(max-width:600px){
+.team-access .invite{grid-template-columns:1fr}
+.team-access .member .person{grid-column:1/-1}
+.team-access .member form:has(select){grid-column:1/-1;grid-row:3}
+.team-access .rights-scroll th:first-child{position:sticky;left:0;background:white;width:140px}
+.team-access table{min-width:520px;font-size:13px}
+.team-access td,.team-access th{padding:8px}
+}
+
+.team-access .member .person{border:0;padding:0;min-width:0}
+.team-access .pagehead{flex-wrap:wrap}
+.team-access .member .control{min-width:0}
+.team-access .rename{max-width:100%}
+.team-access .rename input{min-width:0}

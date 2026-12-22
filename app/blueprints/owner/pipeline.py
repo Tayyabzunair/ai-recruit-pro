@@ -13,6 +13,7 @@ from app.extensions import db
 from app.models import Application as A, Job
 from app.models.application import ApplicationStatus as Status
 from app.operations import audit
+from app.services.access import can
 from app.services.application_workflow import (
     ConcurrentApplicationUpdate,
     update_application,
@@ -141,6 +142,9 @@ def save_application(app_id, board=False):
     action = request.form.get('next_action', row.next_action or '').strip()
     due = request.form.get('follow_up', row.follow_up.isoformat() if row.follow_up else '')
     notes = request.form.get('notes', row.notes or '').strip()
+    if stage in CLOSED and row.status != stage and not can('approve'):
+        if any(item.state == 'Published' for item in row.activities):
+            return error('A hiring manager must resolve the published offer first.', 403)
     if stage in CLOSED:
         action, due = '', ''
     try:

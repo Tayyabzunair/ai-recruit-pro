@@ -8,6 +8,7 @@ from app.blueprints.owner import owner_bp
 from app.utils.decorators import owner_required
 from app.extensions import db
 from app.operations import audit
+from app.services.access import can
 
 
 @owner_bp.post('/candidates/<int:app_id>/activity')
@@ -39,10 +40,12 @@ def activity(app_id):
         db.session.add(item)
     else:
         item = Activity.query.filter_by(application_id=row.id,id=form.get('id',type=int)).first_or_404()
-        if action == 'publish' and item.state == 'Draft' and g.access == 'Admin':
+        if action == 'publish' and not can('approve'):
+            abort(403)
+        if action == 'publish' and item.state == 'Draft':
             item.state = 'Published'
         elif action == 'cancel' and item.state in ('Draft','Scheduled','Published'):
-            if item.state == 'Published' and g.access != 'Admin':
+            if item.state == 'Published' and not can('approve'):
                 abort(403)
             item.state = 'Cancelled'
         elif action == 'score' and item.state == 'Scheduled' and item.starts <= datetime.utcnow():

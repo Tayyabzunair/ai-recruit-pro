@@ -5,7 +5,7 @@
 <div class="desk">
 <header class="pagehead">
 <div><h1>Hiring overview</h1><p>{{ pending_count }} application{{ 's' if pending_count != 1 }} awaiting review across {{ active_jobs }} active role{{ 's' if active_jobs != 1 }}.</p></div>
-<a href="{{ url_for('owner.post_job') }}" class="action"><i data-lucide="plus"></i> Post a job</a>
+{% if can('jobs') %}<a href="{{ url_for('owner.post_job') }}" class="action"><i data-lucide="plus"></i> Post a job</a>{% endif %}
 </header>
 <div class="metrics">
 {% for title,count,icon,link in [('Active jobs',active_jobs,'briefcase-business','/owner/jobs?status=active'),('Applications',total_applications,'files','/owner/candidates'),('Interviews',counts.get('Interview',0),'calendar-days','/owner/candidates?status=Interview'),('Hired',hired_count,'user-check','/owner/candidates?status=Hired')] %}
@@ -39,7 +39,7 @@
 {% else %}
 <div class="blank"><i data-lucide="inbox"></i><h3>No applications yet</h3>
 <p>{{ 'New submissions will appear here as candidates apply.' if active_jobs else 'Post an opening so candidates can apply.' }}</p>
-<a class="inline-link" href="{{ url_for('owner.jobs' if active_jobs else 'owner.post_job') }}">{{ 'Manage jobs' if active_jobs else 'Create a job posting' }} →</a></div>
+{% if can('jobs') %}<a class="inline-link" href="{{ url_for('owner.jobs' if active_jobs else 'owner.post_job') }}">{{ 'Manage jobs' if active_jobs else 'Create a job posting' }} →</a>{% endif %}</div>
 {% endfor %}
 </section>
 </div>
