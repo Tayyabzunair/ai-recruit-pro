@@ -3,7 +3,7 @@ import csv
 import io
 from datetime import date, datetime, timedelta
 
-from flask import Response, abort, flash, jsonify, redirect, render_template, request, url_for
+from flask import g, Response, abort, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user
 from sqlalchemy import case, func, or_
 from sqlalchemy.orm import joinedload, load_only
@@ -24,7 +24,7 @@ PAGE_SIZE = 20
 
 
 def scope():
-    query = A.query.join(Job).filter(Job.posted_by_id == current_user.id)
+    query = A.query.join(Job).filter(Job.posted_by_id == g.workspace)
     job_id = request.args.get('job_id', type=int)
     term = request.args.get('q', '').strip()[:120]
     if job_id:
@@ -86,7 +86,7 @@ def pipeline():
         items = (cards.filter(A.status == stage).order_by(*sorts[order], A.id)
                  .offset((page - 1) * PAGE_SIZE).limit(PAGE_SIZE).all()) if count else []
         lanes.append(dict(stage=stage, count=count, rows=items, page=page, pages=pages, key=key))
-    jobs = Job.query.filter_by(posted_by_id=current_user.id).order_by(Job.title).all()
+    jobs = Job.query.filter_by(posted_by_id=g.workspace).order_by(Job.title).all()
     return render_template('owner/pipeline.html', lanes=lanes, jobs=jobs, totals=totals,
                            params=params, stages=Status.ALL, now=now, today=today,
                            job_id=job_id, term=term, order=order, focus=focus)
@@ -123,7 +123,7 @@ def pipeline_report():
 
 def save_application(app_id, board=False):
     row = A.query.filter_by(id=app_id).with_for_update().first_or_404()
-    if row.job.posted_by_id != current_user.id:
+    if row.job.posted_by_id != g.workspace:
         abort(403)
 
     def error(message, status=400):

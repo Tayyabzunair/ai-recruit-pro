@@ -1,0 +1,26 @@
+{% extends 'base.html' %}
+{% block title %}Team · AI Recruit Pro{% endblock %}
+{% macro fields(action, target='') %}
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="{{ action }}"><input type="hidden" name="target" value="{{ target }}">
+{% endmacro %}
+{% block content %}{% include 'components/navbar.html' %}
+<div class="max-w-5xl mx-auto p-6 space-y-6">
+<h1 class="text-3xl font-bold">Team & access</h1>
+<section class="surface space-y-4"><h2 class="font-bold">{{ g.team_name }} · {{ g.access }}</h2>
+{% if g.access != 'Admin' %}<form method="post">{{ fields('switch',current_user.id) }}<button class="inline-link">Return to my workspace</button></form>{% endif %}
+{% for seat in memberships %}{% if seat.organization_id != g.workspace %}
+<form method="post">{{ fields('switch', seat.organization_id) }}<button class="inline-link">{{ 'Switch to' if seat.accepted else 'Accept invitation to' }} {{ seat.organization.name }} · {{ seat.role }} →</button></form>
+{% endif %}{% endfor %}
+{% if g.access == 'Admin' %}
+<form method="post" class="flex gap-3">{{ fields('name') }}<input aria-label="Organization name" class="control" name="name" value="{{ g.team_name }}" required maxlength="100"><button class="inline-link">Rename</button></form>
+{% endif %}</section>
+{% if g.access == 'Admin' %}
+<section class="surface space-y-4"><h2 class="font-bold">Workspace members</h2>
+<p>Viewers can read candidate profiles, download résumés and export reports. Recruiters can also edit jobs and applications.</p>
+{% if config.DEMO %}<p>Invitations are disabled in the shared demo.</p>{% else %}
+<form method="post" class="space-y-3">{{ fields('invite') }}
+<input class="control" type="email" name="email" required placeholder="Verified recruiter email">
+<select class="control" name="role"><option>Viewer</option><option>Recruiter</option></select>
+<button class="bg-primary-600 text-white rounded-xl px-4 py-2">Invite in app</button></form>{% endif %}
+{% for seat in seats %}<form class="flex justify-between border-t py-3" method="post">{{ fields('remove', seat.user_id) }}{{ seat.user.email }} · {{ seat.role }} · {{ 'Active' if seat.accepted else 'Pending' }}<button class="inline-link">Remove</button></form>{% endfor %}
+</section>{% endif %}</div>{% endblock %}

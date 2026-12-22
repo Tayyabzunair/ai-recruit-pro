@@ -38,3 +38,22 @@ class Roadmap(unittest.TestCase):
             self.assertTrue(process_one())
             self.assertIsNone(row.pdf)
             self.assertNotEqual(store.put_object.call_args.kwargs['Body'],b'clean')
+
+    def test_team(self):
+        from app.models import User
+        with self.app.app_context():
+            db.session.get(User,2).is_verified=True
+            db.session.commit()
+        self.client.post('/owner/team',data=dict(action='invite',role='Viewer',email='u2@example.com'))
+        self.login(2)
+        self.assertIn(b'Accept invitation',self.client.get('/owner/team').data)
+        self.client.post('/owner/team',data=dict(action='switch',target=1))
+        page=self.client.get('/owner/pipeline')
+        self.assertIn(b'Profile1',page.data)
+        self.assertNotIn(b'Profile2',page.data)
+        self.assertEqual(self.client.post('/owner/pipeline/1').status_code,403)
+        with self.app.app_context():
+            from app.models import Membership
+            Membership.query.delete()
+            db.session.commit()
+        self.assertEqual(self.client.get('/owner/pipeline').status_code,403)

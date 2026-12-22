@@ -2,7 +2,7 @@
 Owner blueprint routes - dashboard, job management, candidates.
 """
 from datetime import datetime, timedelta
-from flask import render_template, redirect, url_for, flash, request, abort, send_from_directory, current_app
+from flask import g, render_template, redirect, url_for, flash, request, abort, send_from_directory, current_app
 from flask_login import current_user
 from sqlalchemy import func, desc
 from loguru import logger
@@ -21,9 +21,9 @@ from app.utils.decorators import owner_required
 @owner_required
 def dashboard():
     """Owner main dashboard with stats."""
-    active_jobs = Job.query.filter_by(posted_by_id=current_user.id, is_active=True).filter(
+    active_jobs = Job.query.filter_by(posted_by_id=g.workspace, is_active=True).filter(
         db.or_(Job.deadline.is_(None), Job.deadline >= datetime.utcnow().date())).count()
-    owned = Job.posted_by_id == current_user.id
+    owned = Job.posted_by_id == g.workspace
     counts = dict(db.session.query(Application.status, func.count(Application.id))
                   .join(Job).filter(owned).group_by(Application.status).all())
     recent_applications = (Application.query.join(Job).filter(owned)
@@ -35,7 +35,7 @@ def dashboard():
         func.date(Application.applied_at).label('date'),
         func.count(Application.id).label('count')
     ).join(Job).filter(
-        Job.posted_by_id == current_user.id,
+        Job.posted_by_id == g.workspace,
         Application.applied_at >= seven_days_ago
     ).group_by(func.date(Application.applied_at)).all()
 
@@ -57,7 +57,7 @@ def jobs():
     page = request.args.get('page', 1, type=int)
     status_filter = request.args.get('status', 'all')
 
-    query = Job.query.filter_by(posted_by_id=current_user.id)
+    query = Job.query.filter_by(posted_by_id=g.workspace)
     if status_filter == 'active':
         query = query.filter_by(is_active=True)
     elif status_filter == 'inactive':
@@ -89,7 +89,7 @@ def post_job():
             benefits=form.benefits.data,
             skills=form.skills.data,
             deadline=form.deadline.data,
-            posted_by_id=current_user.id,
+            posted_by_id=g.workspace,
         )
         db.session.add(job)
         db.session.flush()
@@ -107,7 +107,7 @@ def post_job():
 def edit_job(job_id):
     """Edit an existing job posting."""
     job = Job.query.get_or_404(job_id)
-    if job.posted_by_id != current_user.id:
+    if job.posted_by_id != g.workspace:
         abort(403)
 
     form = JobForm(obj=job)
@@ -147,7 +147,7 @@ def edit_job(job_id):
 def delete_job(job_id):
     """Delete job (cascades applications) + cleanup vector store."""
     job = Job.query.get_or_404(job_id)
-    if job.posted_by_id != current_user.id:
+    if job.posted_by_id != g.workspace:
         abort(403)
 
     from app.models.application import ResumeDraft
@@ -169,7 +169,7 @@ def delete_job(job_id):
 def toggle_job(job_id):
     """Activate/deactivate job."""
     job = Job.query.get_or_404(job_id)
-    if job.posted_by_id != current_user.id:
+    if job.posted_by_id != g.workspace:
         abort(403)
 
     audit('job_toggled', job.id)
@@ -193,7 +193,7 @@ def candidates():
     sort_by = request.args.get('sort', 'date')
     search = request.args.get('q', '').strip()[:120]
 
-    query = Application.query.join(Job).filter(Job.posted_by_id == current_user.id)
+    query = Application.query.join(Job).filter(Job.posted_by_id == g.workspace)
 
     if search:
         query = query.filter(db.or_(*(column.icontains(search, autoescape=True) for column in (
@@ -210,7 +210,7 @@ def candidates():
 
     applications = query.paginate(page=page, per_page=15, error_out=False)
 
-    owner_jobs = Job.query.filter_by(posted_by_id=current_user.id).order_by(Job.title).all()
+    owner_jobs = Job.query.filter_by(posted_by_id=g.workspace).order_by(Job.title).all()
 
     return render_template('owner/candidates.html',
                            applications=applications,
@@ -226,7 +226,7 @@ def candidates():
 def candidate_detail(app_id):
     """View candidate application details."""
     application = Application.query.get_or_404(app_id)
-    if application.job.posted_by_id != current_user.id:
+    if application.job.posted_by_id != g.workspace:
         abort(403)
 
     from app.services.matcher import SkillMatcher
@@ -250,7 +250,7 @@ def update_status(app_id):
 def view_resume(app_id):
     """Securely serve resume PDF."""
     application = Application.query.get_or_404(app_id)
-    if application.job.posted_by_id != current_user.id:
+    if application.job.posted_by_id != g.workspace:
         abort(403)
 
     audit('resume_downloaded', application.id)

@@ -1,7 +1,7 @@
 """
 Chatbot blueprint - RAG-powered AI assistant for owners.
 """
-from flask import render_template, request, jsonify, session, current_app
+from flask import g, render_template, request, jsonify, session, current_app
 from flask_login import current_user
 from loguru import logger
 
@@ -15,7 +15,7 @@ from app.services.vector_store import VectorStore
 @owner_required
 def chat_page():
     """Render chatbot UI."""
-    indexed_count = VectorStore.get_owner_stats(current_user.id)
+    indexed_count = VectorStore.get_owner_stats(g.workspace)
     session.pop('chat_history', None)
     return render_template('chatbot/chat.html', indexed_count=indexed_count)
 
@@ -42,9 +42,9 @@ def query():
         history = [m for m in history[-4:] if isinstance(m, dict)
                    and m.get('role') in ('assistant', 'user')
                    and isinstance(m.get('content'), str) and len(m['content']) <= 4000]
-        result = RAGService.answer_query(user_message, current_user.id, history)
+        result = RAGService.answer_query(user_message, g.workspace, history)
 
-        logger.info(f'Chatbot reply generated for owner {current_user.id}')
+        logger.info(f'Chatbot reply generated for owner {g.workspace}')
         
         return jsonify({
             'reply': result['answer'],
@@ -79,12 +79,12 @@ def reindex():
         if not current_app.config['SEMANTIC_SEARCH']:
             return jsonify(error='Semantic search disabled'), 409
         from app.models import Application
-        rows = VectorStore._rows(current_user.id).with_entities(
+        rows = VectorStore._rows(g.workspace).with_entities(
             Application.id).all()
         for (uid,) in rows:
             enqueue('index', application_id=uid)
         audit('reindex_requested')
         db.session.commit()
         return jsonify(status='queued', indexed=len(rows))
-    count = VectorStore.reindex_all(owner_id=current_user.id)
+    count = VectorStore.reindex_all(owner_id=g.workspace)
     return jsonify({'status': 'ok', 'indexed': count})
