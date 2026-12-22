@@ -359,3 +359,22 @@ def respond(item_id):
     audit('offer_'+choice,item.application_id)
     db.session.commit()
     return redirect(url_for('candidate.my_applications'))
+
+
+@candidate_bp.get('/interviews/<int:item_id>.ics')
+@candidate_required
+def calendar_file(item_id):
+    from flask import Response
+    from app.models.application import HiringActivity
+    item = HiringActivity.query.join(Application).filter(
+        Application.user_id == current_user.id, HiringActivity.id == item_id,
+        HiringActivity.kind == 'Interview', HiringActivity.state == 'Scheduled').first_or_404()
+    lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//AI Recruit Pro//Interviews//EN',
+             'BEGIN:VEVENT', f'UID:interview-{item.id}-{item.created:%Y%m%d%H%M%S}@ai-recruit-pro',
+             f'DTSTAMP:{datetime.utcnow():%Y%m%dT%H%M%SZ}', f'DTSTART:{item.starts:%Y%m%dT%H%M%SZ}',
+             'DURATION:PT30M', 'SUMMARY:Job interview',
+             'DESCRIPTION:Open My applications for meeting details.',
+             'BEGIN:VALARM', 'TRIGGER:-PT15M', 'ACTION:DISPLAY', 'DESCRIPTION:Interview',
+             'END:VALARM', 'END:VEVENT', 'END:VCALENDAR', '']
+    return Response('\r\n'.join(lines), mimetype='text/calendar',
+                    headers={'Content-Disposition':'attachment; filename="interview.ics"'})

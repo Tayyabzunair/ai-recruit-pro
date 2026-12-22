@@ -27,6 +27,10 @@ def update_application(row, *, stage, follow_up, next_action, notes, actor_id):
     row.notes = notes or None
     row.revision += 1
     if changed_stage:
+        if stage in ('Hired','Rejected'):
+            for item in row.activities:
+                if item.state in ('Scheduled','Draft','Published'):
+                    item.state = 'Cancelled'
         row.status = stage
         row.stage_changed_at = datetime.utcnow()
         db.session.add(StageChange(

@@ -76,6 +76,7 @@ class Roadmap(unittest.TestCase):
         self.assertIn(b'Profile1',self.client.get('/owner/insights').data)
         self.client.post(path,data=dict(action='Offer',details='Private terms'))
         self.login(3)
+        self.assertIn(b'DTSTART:20990501T130000Z',self.client.get('/candidate/interviews/1.ics').data)
         self.assertNotIn(b'Private terms',self.client.get('/candidate/applications').data)
         self.login(1)
         self.client.post(path,data=dict(action='publish',id=2))
@@ -119,3 +120,16 @@ class Roadmap(unittest.TestCase):
             post.return_value.status_code=204
             deliver('abc',dict(workspace=1))
             self.assertIn('X-Recruit-Signature',post.call_args.kwargs['headers'])
+
+    def test_private_scorecard(self):
+        from datetime import datetime
+        from app.models.application import HiringActivity
+        with self.app.app_context():
+            db.session.add(HiringActivity(application_id=1,actor=1,kind='Interview',state='Scheduled',
+                                          starts=datetime(2020,1,1),details='Intro'))
+            db.session.commit()
+        form={'id':1,'action':'score','Skills':4,'Communication':4,'Problem solving':5,'details':'Private feedback'}
+        self.assertEqual(self.client.post('/owner/candidates/1/activity',data=form).status_code,302)
+        self.assertIn(b'Private feedback',self.client.get('/owner/candidates/1').data)
+        self.login(3)
+        self.assertNotIn(b'Private feedback',self.client.get('/candidate/applications').data)

@@ -9,7 +9,7 @@
 {% for kind in ['Interview','Offer'] %}
 <details><summary class="inline-link cursor-pointer">{{ 'Schedule interview' if kind=='Interview' else 'Draft offer' }}</summary>
 <form class="space-y-3 mt-3" method="post" action="{{ path }}">{{ fields() }}
-{% if kind=='Interview' %}<label>Start time in UTC<input class="control" type="datetime-local" name="starts" required></label>{% endif %}
+{% if kind=='Interview' %}<label>Start time in UTC · 30 minutes<input class="control" type="datetime-local" name="starts" required></label>{% endif %}
 <textarea class="control" name="details" required maxlength="2000" placeholder="{{ 'Meeting details for the candidate' if kind=='Interview' else 'Offer terms for approval' }}"></textarea>
 <button class="bg-primary-600 rounded-xl px-4 py-2 text-white" name="action" value="{{ kind }}">{{ 'Schedule and show to candidate' if kind=='Interview' else 'Save for approval' }}</button></form></details>
 {% endfor %}{% endif %}

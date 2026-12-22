@@ -34,7 +34,8 @@
                         {% for item in app.activities if item.state in ['Scheduled','Published','Accepted','Declined'] %}
                         <div class="my-3 border-t py-2">
                         <strong>{{ item.kind }} · {{ item.state }}</strong>
-                        {% if item.starts %}{{ item.starts.strftime('%d %b %Y %H:%M UTC') }}{% endif %}
+                        {% if item.starts %}{{ item.starts.strftime('%d %b %Y %H:%M UTC') }}
+                        <a class="inline-link" href="{{ url_for('candidate.calendar_file',item_id=item.id) }}">Add to calendar</a>{% endif %}
                         <p class="whitespace-pre-wrap">{{ item.details }}</p>
                         {% if item.state == 'Published' and app.status not in ['Rejected','Hired'] %}
                         <form method="post" action="{{ url_for('candidate.respond',item_id=item.id) }}">

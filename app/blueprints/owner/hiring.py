@@ -52,6 +52,10 @@ def activity(app_id):
             item.scores, item.feedback, item.state = scores, details, 'Completed'
         else:
             abort(409)
+    if action in ('Interview','publish','cancel') and (item.kind=='Interview' or action=='publish'):
+        from app.services.email_service import send_email
+        send_email('Recruitment update', row.candidate.email,
+                   '<p>Your interview or offer has changed. Sign in and open My applications for details.</p>')
     audit('hiring_'+action,row.id)
     db.session.commit()
     return redirect(url_for('owner.candidate_detail',app_id=row.id))

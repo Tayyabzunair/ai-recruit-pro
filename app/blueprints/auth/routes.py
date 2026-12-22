@@ -106,6 +106,7 @@ def logout():
     audit('logout')
     db.session.commit()
     logout_user()
+    session.pop('workspace', None)
     session.pop('chat_history', None)
     flash('You have been logged out.', 'info')
     return redirect(url_for('auth.login'))
