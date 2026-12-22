@@ -11,6 +11,7 @@ from app.blueprints.owner import owner_bp
 from app.blueprints.owner.forms import JobForm
 from app.extensions import db
 from app.operations import audit
+from app.services.billing import allow_opening
 from app.models.job import Job
 from app.models.user import User
 from app.models.application import Application, ApplicationStatus
@@ -74,6 +75,9 @@ def post_job():
     """Create new job posting."""
     form = JobForm()
     if form.validate_on_submit():
+        if not allow_opening(g.workspace):
+            flash('Active job limit reached. Close a job or contact your workspace admin.', 'warning')
+            return redirect(url_for('owner.team'))
         job = Job(
             title=form.title.data,
             company=form.company.data or current_user.name,
@@ -172,6 +176,9 @@ def toggle_job(job_id):
     if job.posted_by_id != g.workspace:
         abort(403)
 
+    if not job.is_active and not allow_opening(g.workspace):
+        flash('Active job limit reached.', 'warning')
+        return redirect(url_for('owner.team'))
     audit('job_toggled', job.id)
     job.is_active = not job.is_active
     db.session.commit()

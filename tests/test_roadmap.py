@@ -91,3 +91,16 @@ class Roadmap(unittest.TestCase):
         data=self.client.get('/ops/metrics',headers={'Authorization':'Bearer test'}).json
         self.assertGreaterEqual(data['process_requests'],1)
         self.assertIsNotNone(data['process_p95_ms'])
+
+    def test_billing(self):
+        from app.services import billing
+        self.app.config.update(RELEASE=True,FREE_JOB_LIMIT=1,STRIPE_SECRET_KEY='fake',
+                               STRIPE_PRICE_ID='price',PUBLIC_ORIGIN='https://example.com')
+        with self.app.app_context(),patch.object(billing,'stripe') as api:
+            self.assertFalse(billing.allow_opening(1))
+            api.side_effect=[{'id':'cus'}, {'data':[]}, {'url':'https://checkout.stripe.com/example'},
+                             {'data':[{'status':'active'}]}, {'data':[{'status':'canceled'}]}]
+            self.assertIn('checkout.stripe.com', billing.checkout(1))
+            self.assertTrue(billing.allow_opening(1))
+            self.assertFalse(billing.allow_opening(1))
+            self.assertFalse(billing.allow_opening(2))

@@ -3,6 +3,7 @@ from flask_login import current_user
 from app.extensions import db
 from app.models import Organization, Membership, User
 from app.operations import audit
+from app.services import billing
 from app.utils.decorators import owner_required
 from app.blueprints.owner import owner_bp
 
@@ -44,6 +45,8 @@ def team():
             session.pop('chat_history', None)
         elif g.workspace != uid:
             abort(403)
+        elif action == 'billing':
+            return redirect(billing.checkout(uid), code=303)
         elif action == 'name':
             name = request.form.get('name','').strip()
             if not 1 <= len(name) <= 100:
@@ -73,5 +76,8 @@ def team():
         audit('team_' + action, target)
         db.session.commit()
         return redirect(url_for('owner.team'))
-    return render_template('owner/team.html', memberships=Membership.query.filter_by(user_id=uid).all(),
+    plan = None
+    if uid == g.workspace and billing.enabled():
+        plan = 'Team' if billing.paid(billing.subscriptions(db.session.get(Organization,uid))) else 'Free'
+    return render_template('owner/team.html', plan=plan, usage=billing.count(uid) if plan else 0, memberships=Membership.query.filter_by(user_id=uid).all(),
                            seats=Membership.query.filter_by(organization_id=uid).all() if uid == g.workspace else [])

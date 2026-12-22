@@ -82,3 +82,7 @@ WHERE embedding IS NOT NULL AND embedding::text <> 'null';
 Run `bash tests/rehearse.sh` from the project root with Docker. The script creates a temporary PostgreSQL database, starts the production image with disposable keys, probes 100 HTTP requests with six clients, exercises the PDF filter and restores a dump to a second database. This measures public pages and health checks only.
 
 The authenticated metrics endpoint includes outstanding work by type, the last 1,000 dynamic request samples per web process summarized as request count, server errors and p95 latency in milliseconds. Base availability alerts on readiness and aggregate metrics across replicas externally.
+
+## Workspace subscriptions
+
+Set STRIPE_SECRET_KEY and STRIPE_PRICE_ID for a recurring price and enable the hosted customer portal. Start with Stripe test credentials. Only production mode activates billing. FREE_JOB_LIMIT defaults to three enabled listings including expired listings until manually disabled. The Team screen links founders to checkout or customer management. Entitlements are read directly when visiting Team or opening jobs beyond the limit. Cancellation preserves existing jobs. No pricing or payment account is provisioned by the app.

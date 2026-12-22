@@ -38,6 +38,9 @@ class Config:
     SEMANTIC_SEARCH = os.getenv('SEMANTIC_SEARCH') == '1'
 
     RELEASE = False
+    STRIPE_SECRET_KEY = os.getenv('STRIPE_SECRET_KEY')
+    STRIPE_PRICE_ID = os.getenv('STRIPE_PRICE_ID')
+    FREE_JOB_LIMIT = int(os.getenv('FREE_JOB_LIMIT', '3'))
     RESUME_BUCKET = os.getenv("RESUME_BUCKET")
     WORKER_ENABLED = False
     DATA_KEY = os.getenv('DATA_KEY')

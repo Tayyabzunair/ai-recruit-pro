@@ -15,6 +15,10 @@
 <form method="post" class="flex gap-3">{{ fields('name') }}<input aria-label="Organization name" class="control" name="name" value="{{ g.team_name }}" required maxlength="100"><button class="inline-link">Rename</button></form>
 {% endif %}</section>
 {% if g.access == 'Admin' %}
+{% if plan %}<section class="surface space-y-3">
+<h2 class="font-bold">{{ plan }} plan</h2>
+<p>{{ usage }}{% if plan == 'Free' %} of {{ config.FREE_JOB_LIMIT }}{% endif %} active jobs</p>
+<form method="post">{{ fields('billing') }}<button class="inline-link">Manage subscription with Stripe →</button></form></section>{% endif %}
 <section class="surface space-y-4"><h2 class="font-bold">Workspace members</h2>
 <p>Viewers can read candidate profiles, download résumés and export reports. Recruiters can also edit jobs and applications.</p>
 {% if config.DEMO %}<p>Invitations are disabled in the shared demo.</p>{% else %}

@@ -4,6 +4,7 @@ from app.extensions import db
 class Organization(db.Model):
     # A founder's existing job portfolio is their initial workspace.
     id = db.Column(db.Integer, db.ForeignKey('users.id'), primary_key=True, autoincrement=False)
+    customer = db.Column(db.String(100), unique=True)
     name = db.Column(db.String(100), nullable=False)
 
 
