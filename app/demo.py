@@ -57,11 +57,16 @@ def seed():
     for index, (i, j, status, days) in enumerate(history):
         user, job = applicants[i], jobs[j]
         skills = ', '.join(job.skills_list[:2 + index % 3] + ['Communication'])
+        applied = datetime.utcnow() - timedelta(days=days)
+        reminder = {0: (1, 'Prepare interview questions'), 3: (0, 'Review portfolio'),
+                    4: (2, 'Arrange a screening call'), 11: (-1, 'Review application')}.get(index)
         db.session.add(Application(
             user_id=user.id, job_id=job.id, full_name=user.name,
             email=user.email.split('+')[0] + '@example.com', skills=skills,
             experience_years=i+2, status=status, education='Bachelor of Science',
-            applied_at=datetime.utcnow() - timedelta(days=days),
+            applied_at=applied, stage_changed_at=applied,
+            follow_up=datetime.utcnow().date() + timedelta(days=reminder[0]) if reminder else None,
+            next_action=reminder[1] if reminder else None,
             pdf=sample_pdf(user.name, job.title, skills), resume_filename='sample.pdf',
             resume_text=f'{user.name} {job.title} {skills}',
             skills_required=job.skills, match_score=SkillMatcher.calculate_match(skills, job.skills)))

@@ -1,0 +1,96 @@
+{% extends 'base.html' %}
+{% block title %}Hiring pipeline · AI Recruit Pro{% endblock %}
+{% block content %}
+{% include 'components/navbar.html' %}
+<div class="desk pipeline">
+<header class="pagehead">
+    <div><h1>Hiring pipeline</h1>
+    <p>Move applications between stages or select a card to plan a follow-up.</p></div>
+    <a class="linebtn" href="{{ url_for('owner.pipeline_report', job_id=job_id, q=term, focus=focus) }}" title="Download counts by role and stage"><i data-lucide="download"></i> Export summary</a>
+</header>
+<nav class="focusbar" aria-label="Follow-up filters">
+{% for key,label in [('all','All'),('active','In progress'),('overdue','Overdue'),('today','Due today'),('waiting','7+ days in stage')] %}
+<a href="{{ url_for('owner.pipeline',job_id=job_id,q=term,sort=order,focus=key) }}" {% if focus==key %}aria-current="page"{% endif %}>{{ label }} <b>{{ totals[key] }}</b></a>
+{% endfor %}
+</nav>
+<form class="boardtools" method="get">
+    <input type="hidden" name="focus" value="{{ focus }}">
+    <label class="boardsearch"><i data-lucide="search"></i><input name="q" aria-label="Search applications" type="search" placeholder="Search name, role or skill" value="{{ term }}" maxlength="120"></label>
+    <select name="job_id" aria-label="Job posting">
+        <option value="">All jobs</option>
+        {% for job in jobs %}<option value="{{ job.id }}" {{ 'selected' if job.id==job_id }}>{{ job.title }}</option>{% endfor %}
+    </select>
+    <select name="sort" aria-label="Order within stages">
+        {% for key,label in [('due','Follow-up first'),('recent','Newest first'),('oldest','Oldest first'),('coverage','Highest match')] %}
+        <option value="{{ key }}" {{ 'selected' if order==key }}>{{ label }}</option>
+        {% endfor %}
+    </select>
+    <button class="action">Apply</button>
+    {% if term or job_id or focus != 'all' or order!='due' %}<a href="/owner/pipeline" class="inline-link">Reset</a>{% endif %}
+</form>
+<div class="boardnav">
+    <label>Jump to
+        <select id="jump-stage">{% for lane in lanes %}<option value="{{ lane.stage }}">{{ lane.stage }} ({{ lane.count }})</option>{% endfor %}</select>
+    </label>
+    <small>Dates in UTC</small>
+    <button aria-label="Previous stage" data-step="-1"><i data-lucide="chevron-left"></i></button>
+    <button aria-label="Next stage" data-step="1"><i data-lucide="chevron-right"></i></button>
+</div>
+<div id="board" tabindex="0" aria-label="Application stages" role="region">
+{% for lane in lanes %}
+<section class="lane" id="lane-{{ lane.stage }}" data-stage="{{ lane.stage }}" aria-label="{{ lane.stage }}">
+    <header><span class="dot {{ lane.stage }}"></span><h2>{{ lane.stage }}</h2><span>{{ lane.count }}</span></header>
+    {% for row in lane.rows %}
+    {% set since = row.stage_changed_at or row.applied_at %}
+    {% set days = (now - since).days %}
+    <button type="button" class="appcard" draggable="true"
+        data-id="{{ row.id }}" data-revision="{{ row.revision }}"
+        data-date="{{ row.follow_up or '' }}" data-action="{{ row.next_action or '' }}">
+        <span class="identity"><span class="monogram">{{ (row.full_name or '?')[:1]|upper }}</span>
+        <span><strong>{{ row.full_name or 'Unnamed applicant' }}</strong><span class="cardjob">{{ row.job.title }}</span></span>
+        <i data-lucide="grip-vertical"></i></span>
+        <span class="skillrow">{% for skill in row.skills_list[:2] %}<span>{{ skill }}</span>{% endfor %}{% if row.skills_list|length > 2 %}<span>+{{ row.skills_list|length - 2 }}</span>{% endif %}</span>
+        {% if row.next_action %}<span class="nextstep">{{ row.next_action }}</span>{% endif %}
+        {% if row.follow_up %}
+        <span class="deadline {{ 'late' if row.follow_up < today else 'due' if row.follow_up == today }}"><i data-lucide="calendar-clock"></i>
+        {{ 'Overdue · ' if row.follow_up < today }}{{ 'Due today' if row.follow_up == today else row.follow_up.strftime('%d %b %Y') }}</span>
+        {% endif %}
+        <span class="cardmeta"><span>{{ row.match_score|round|int }}% {{ 'match' if row.skills_required is not none else 'legacy' }}</span>
+        <span>{{ days }}d {{ 'in stage' if row.stage_changed_at else 'since applying' }}</span></span>
+    </button>
+    {% else %}<div class="emptylane">No applications</div>{% endfor %}
+    {% if lane.pages > 1 %}
+    <div class="boardpager">
+        {% for delta, label in [(-1,'Previous'),(1,'Next')] %}
+        {% set page=lane.page+delta %}
+        {% if page>=1 and page<=lane.pages %}
+        <a class="inline-link" href="{{ url_for('owner.pipeline', **dict(params, **{lane.key: page})) }}#lane-{{ lane.stage }}">{{ label }}</a>
+        {% endif %}
+        {% if delta==-1 %}<span>{{lane.page}} / {{lane.pages}}</span>{% endif %}
+        {% endfor %}
+    </div>
+    {% endif %}
+</section>
+{% endfor %}
+</div>
+<dialog id="editor" aria-labelledby="editor-title">
+    <form id="move-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="revision">
+        <div class="paneltop"><div class="kicker">Application</div><button type="button" data-close aria-label="Close"><i data-lucide="x"></i></button></div>
+        <h2 id="editor-title"></h2>
+        <div class="flex justify-between items-center gap-2"><p id="editor-job"></p><a id="profile" class="inline-link">View profile →</a></div>
+        <label>Stage<select class="control" name="status">{% for stage in stages %}<option>{{ stage }}</option>{% endfor %}</select></label>
+        <p id="stage-warning" role="status"></p>
+        <fieldset id="follow-fields">
+            <label>Follow-up date (UTC)<input class="control" type="date" name="follow_up"></label>
+            <label>Private next action<input class="control" maxlength="180" name="next_action" placeholder="e.g. Confirm interview time"></label>
+            <button type="button" id="done-action" class="inline-link">Clear follow-up</button>
+        </fieldset>
+        <p id="board-error" role="alert"></p>
+        <div class="flex justify-end gap-3 mt-5"><button type="button" class="linebtn" data-close>Cancel</button><button class="action" type="submit">Save changes</button></div>
+    </form>
+</dialog>
+</div>
+{% endblock %}
+{% block scripts %}<script defer src="/assets/pipeline.js"></script>{% endblock %}

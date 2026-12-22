@@ -22,7 +22,7 @@
 </div>
 </section>
 <section class="surface">
-<div class="paneltop"><h2>Hiring pipeline</h2><i data-lucide="list-filter"></i></div>
+<div class="paneltop"><h2>Hiring pipeline</h2><a class="inline-link" href="/owner/pipeline">Open board →</a></div>
 {% for stage in stages %}
 <a class="stage" href="{{ url_for('owner.candidates',status=stage) }}"><span class="dot {{ stage }}"></span>{{ stage }}<b>{{ counts.get(stage,0) }}</b><i data-lucide="chevron-right"></i></a>
 {% endfor %}

@@ -140,9 +140,9 @@ class Portal(unittest.TestCase):
         self.assertIn(b'Withdraw', self.client.get('/candidate/applications').data)
         self.login(2)
         path = '/owner/candidates/1/status'
-        self.assertEqual(self.client.post(path, data={'status':'Interview'}).status_code, 403)
+        self.assertEqual(self.client.post(path, data={'status':'Interview','revision':1}).status_code, 403)
         self.login(1)
-        self.client.post(path, data={'status':'Interview'})
+        self.client.post(path, data={'status':'Interview','revision':1})
         self.login(3)
         self.client.post('/candidate/applications/1/withdraw')
         page = self.client.get('/candidate/applications?status=Interview')

@@ -25,6 +25,7 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci --ignore-scripts
+      - run: node --check app/assets/pipeline.js
       - run: npm run build
       - run: git diff --exit-code -- app/assets
       - run: pip install -r requirements.txt
@@ -45,3 +46,9 @@ jobs:
           python -m flask --app run db check
           python -m flask --app run purge-drafts
       - run: docker build -t recruit:test .
+      - name: Verify container startup and pipeline assets
+        run: |
+          docker run -d --rm --name portal-check -p 127.0.0.1:7860:7860 -e FLASK_ENV=demo -e SECRET_KEY="$(openssl rand -hex 32)" recruit:test
+          trap 'docker stop portal-check' EXIT
+          curl -fsS --retry 12 --retry-delay 2 --retry-all-errors http://127.0.0.1:7860/readyz
+          docker exec portal-check test -s app/assets/pipeline.js

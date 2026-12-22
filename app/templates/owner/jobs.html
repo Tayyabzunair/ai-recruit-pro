@@ -66,6 +66,7 @@
                                 <i data-lucide="users" class="w-4 h-4"></i>
                                 {{ job.applications_count }} application{{ 's' if job.applications_count != 1 else '' }}
                             </a>
+                            <a class="inline-link" href="{{ url_for('owner.pipeline',job_id=job.id) }}">Pipeline →</a>
                             <span class="text-slate-400 dark:text-slate-500">Posted {{ job.created_at.strftime('%b %d, %Y') }}</span>
                         </div>
                     </div>

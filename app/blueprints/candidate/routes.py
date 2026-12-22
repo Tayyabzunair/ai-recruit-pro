@@ -220,7 +220,7 @@ def finalize_application():
         resume_filename='resume.pdf',
         resume_text=draft.text,
         match_score=match_score,
-        status=ApplicationStatus.PENDING,
+        status=ApplicationStatus.PENDING, stage_changed_at=datetime.utcnow(),
     )
 
     from app.services.email_service import EmailService

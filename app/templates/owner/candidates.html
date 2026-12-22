@@ -8,7 +8,7 @@
     
     <div class="mb-6">
         <h1 class="text-3xl font-display font-bold text-slate-900 dark:text-white">Candidates</h1>
-        <p class="text-slate-600 dark:text-slate-400 mt-1">{{ applications.total }} applications across your job postings</p>
+        <p class="text-slate-600 dark:text-slate-400 mt-1">{{ applications.total }} applications across your job postings · <a class="inline-link" href="{{ url_for('owner.pipeline', job_id=job_filter, q=search) }}">Open pipeline →</a></p>
     </div>
     
     <!-- Filters -->

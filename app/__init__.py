@@ -34,7 +34,7 @@ def create_app(config_name='development'):
     def ready():
         from sqlalchemy import text
         try:
-            db.session.execute(text('SELECT embedding, pdf, skills_required, ai_consent_at FROM applications LIMIT 0'))
+            db.session.execute(text('SELECT embedding, pdf, skills_required, ai_consent_at, revision, follow_up FROM applications LIMIT 0'))
             db.session.execute(text('SELECT token FROM resume_drafts LIMIT 0'))
             db.session.execute(text('SELECT auth_version, otp_secret FROM users LIMIT 0'))
             db.session.execute(text('SELECT id FROM work_queue LIMIT 0'))

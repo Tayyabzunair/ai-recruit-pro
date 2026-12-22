@@ -237,32 +237,8 @@ def candidate_detail(app_id):
 @owner_bp.route('/candidates/<int:app_id>/status', methods=['POST'])
 @owner_required
 def update_status(app_id):
-    """Update application status and notify candidate."""
-    application = Application.query.filter_by(id=app_id).with_for_update().first_or_404()
-    if application.job.posted_by_id != current_user.id:
-        abort(403)
-
-    new_status = request.form.get('status')
-    if new_status not in ApplicationStatus.ALL:
-        flash('Invalid status.', 'danger')
-        return redirect(url_for('owner.candidates'))
-
-    # Capture old status BEFORE updating
-    old_status = application.status
-
-    application.status = new_status
-    notes = request.form.get('notes')
-    if notes is not None:
-        application.notes = notes
-
-    audit('status_' + new_status if old_status != new_status else 'notes_edited', application.id)
-    if old_status != new_status:
-        from app.services.email_service import EmailService
-        EmailService.send_status_update(application, old_status, new_status)
-    db.session.commit()
-
-    flash(f'Status updated to "{new_status}".', 'success')
-    return redirect(url_for('owner.candidate_detail', app_id=application.id))
+    from app.blueprints.owner.pipeline import save_application
+    return save_application(app_id)
 
 
 @owner_bp.route('/resume/<int:app_id>')

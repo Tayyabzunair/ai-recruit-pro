@@ -51,6 +51,14 @@ class Application(db.Model):
     status = db.Column(db.String(30), default=ApplicationStatus.PENDING, index=True)
     notes = db.Column(db.Text)  # Owner's private notes
     
+    stage_changed_at = db.Column(db.DateTime)
+    follow_up = db.Column(db.Date, index=True)
+    next_action = db.Column(db.String(180))
+    revision = db.Column(db.Integer, default=1, server_default='1', nullable=False)
+    __mapper_args__ = {"version_id_col": revision, "version_id_generator": False}
+    transitions = db.relationship('StageChange', cascade='all, delete-orphan',
+                                  order_by='StageChange.id.desc()')
+
     # RAG indexing flag
     is_indexed = db.Column(db.Boolean, default=False)
     
@@ -108,3 +116,14 @@ class ResumeDraft(db.Model):
     text = db.Column(db.Text, nullable=False)
     summary = db.Column(db.Text)
     ai_consent_at = db.Column(db.DateTime)
+
+
+class StageChange(db.Model):
+    """A committed transition, deliberately separate from private recruiter notes."""
+    __tablename__ = 'stage_changes'
+    id = db.Column(db.Integer, primary_key=True)
+    application_id = db.Column(db.Integer, db.ForeignKey('applications.id'), nullable=False, index=True)
+    actor_id = db.Column(db.Integer, nullable=False)
+    previous = db.Column(db.String(30), nullable=False)
+    stage = db.Column(db.String(30), nullable=False)
+    changed_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)

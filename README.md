@@ -14,6 +14,12 @@ Recruiters post jobs, review applications, add private notes and track hiring st
 
 See [architecture and release notes](ARCHITECTURE.md) and [deployment guide](DEPLOY.md). This build is intended for private staging with synthetic data until the production checklist has been completed.
 
+## Hiring pipeline
+
+Open **Pipeline** in the recruiter workspace. Select a card with a click or Enter, or drag it to a stage and confirm. Saved stage changes are visible to candidates and can trigger status email when configured. Follow-up dates and next actions stay private. Use **Due today** and **Overdue** to review them in UTC. Closing an application clears its follow-up.
+
+Filter by job, name or skill and export counts by job and stage. The report omits candidate details and notes. Profiles show recorded stage changes. Older applications without a known stage date show time since applying and are excluded from the seven-day stage filter until their next move. If another tab saves first, refresh before retrying.
+
 ## Local development
 
 Use Python 3.12. Run the following from the repository root.
