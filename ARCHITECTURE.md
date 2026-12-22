@@ -43,7 +43,11 @@ The application table has composite indexes for the job and stage combinations u
 
 The production container can now run the release migration, HTTP server and PostgreSQL task worker as distinct `PROCESS_ROLE` values. The default `all` mode preserves the compact Hugging Face deployment. A multi-process host can run one release job before independently scaling web and worker processes.
 
-Next implementation steps are asynchronous resume processing and private object storage, vector search with pgvector, interview scheduling and scorecards, operational telemetry, and billing. Organization and role design requires a dedicated security review before implementation.
+Production uploads enter the encrypted task queue by reference. The private SQL draft holds the upload for up to 30 minutes. The worker filters it before confirmation and runs optional extraction only with consent. An optional S3 archive stores encrypted PDFs after submission. Database reads remain available until the worker reads back and verifies the encrypted object. Deletion tasks survive the failed task purge.
+
+Each founder owns one workspace keyed by their original account ID. This preserves existing jobs. Accepted memberships let verified recruiters switch portfolios. Every owner and assistant request resolves membership again. Viewer seats can read all workspace data including PDFs and reports. Recruiters can edit hiring records. Only founders can invite, revoke and delete jobs.
+
+PostgreSQL retrieves a bounded set of keyword and optional vector hits within the workspace. Local ranking combines normalized cosine similarity with token overlap. The score measures retrieval relevance only.
 
 ## What changed
 

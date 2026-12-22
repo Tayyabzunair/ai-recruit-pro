@@ -57,3 +57,14 @@ class Roadmap(unittest.TestCase):
             Membership.query.delete()
             db.session.commit()
         self.assertEqual(self.client.get('/owner/pipeline').status_code,403)
+
+    def test_hybrid(self):
+        from app.services.vector_store import VectorStore
+        self.app.config['SEMANTIC_SEARCH']=True
+        with self.app.app_context(), patch('app.services.vector_store.EmbeddingService.encode',return_value=[1,0]):
+            db.session.get(Application,1).embedding=[0,1]
+            db.session.get(Application,2).embedding=[1,0]
+            db.session.commit()
+            hits=VectorStore.search('Python',1)
+            self.assertEqual([r['metadata']['application_id'] for r in hits],[1])
+            self.assertAlmostEqual(hits[0]['similarity'],0.4)

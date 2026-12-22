@@ -63,3 +63,16 @@ The image supports separate process roles through `PROCESS_ROLE`.
 Stop writes before migrating. Back up SQL and legacy files. A new DATABASE_URL does not transfer local records. Legacy app/static/uploads files must be removed from web hosting and verified against the application owner before importing to private storage. Existing Chroma files are no longer used. Reindex approved records from the assistant when enabling semantic search. Legacy applications retain their recorded scores and do not grant permission for Gemini use.
 
 Run migrations first on a staging clone and check `python -m flask --app run db check`. If a release fails, stop traffic, reconcile writes, and restore the matching application, database and key backup. Schema downgrades drop operational data and may discard PDFs. Do not downgrade a live database.
+
+## Documents and search
+
+For optional archival set RESUME_BUCKET and supply AWS SDK credentials and region on the web and worker roles. Use a dedicated private bucket, restrict reads, writes and deletes to resumes/ and configure removal of noncurrent versions. Back up DATA_KEY separately. Keep the bucket configuration stable across releases. Existing database PDFs remain readable. Monitor failed archive and erase tasks and retry after fixing access.
+
+To enable PostgreSQL vector retrieval with the 384 dimensional MiniLM model, enable the vector extension, reindex from the assistant and run the following on the production database through its administrator.
+
+```sql
+CREATE EXTENSION IF NOT EXISTS vector;
+CREATE INDEX CONCURRENTLY IF NOT EXISTS resume_hnsw ON applications
+USING hnsw ((embedding::text::vector(384)) vector_cosine_ops)
+WHERE embedding IS NOT NULL AND embedding::text <> 'null';
+```

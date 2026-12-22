@@ -54,7 +54,30 @@ class VectorStore:
                 vector = normalize(EmbeddingService.encode(query))
             except Exception:
                 current_app.logger.warning('Using keyword search')
-        rows = cls._rows(owner_id).options(undefer(Application.embedding),
+        rows = cls._rows(owner_id)
+        if db.engine.dialect.name == 'postgresql':
+            from sqlalchemy import text
+            import json
+            # Restrict both candidate sets before ranking, including when the
+            # same recruiter belongs to several organizations.
+            base = ' FROM applications a JOIN jobs j ON j.id=a.job_id WHERE j.posted_by_id=:owner '
+            params = dict(owner=owner_id, q=query, take=max(50, top_k*10))
+            doc = "to_tsvector('simple', concat_ws(' ',a.full_name,j.title,a.skills,a.education,a.ai_summary,left(a.resume_text,2000)))"
+            params['q'] = ' OR '.join(sorted(terms)[:60])
+            ts = "websearch_to_tsquery('simple', :q)"
+            ids = set(db.session.execute(text('SELECT a.id' + base +
+                f'AND {doc} @@ {ts} ORDER BY ts_rank({doc},{ts}) DESC, a.id LIMIT :take'), params).scalars())
+            if vector and len(vector)==384 and db.session.scalar(text(
+                    "SELECT EXISTS (SELECT FROM pg_extension WHERE extname='vector')")):
+                params['v'] = json.dumps(vector)
+                ids.update(db.session.execute(text('SELECT a.id' + base +
+                    "AND a.embedding IS NOT NULL AND a.embedding::text <> 'null' "
+                    "ORDER BY a.embedding::text::vector(384) <=> CAST(:v AS vector) LIMIT :take"), params).scalars())
+            elif vector:
+                ids = None
+            if ids is not None:
+                rows = rows.filter(Application.id.in_(ids))
+        rows = rows.options(undefer(Application.embedding),
                                            joinedload(Application.job)).yield_per(64)
 
         def matches():
@@ -63,7 +86,8 @@ class VectorStore:
                 words = set(re.findall(r'[\w+#]+', document.casefold()))
                 score = len(terms & words) / max(1, len(terms))
                 if vector and row.embedding and len(row.embedding) == len(vector):
-                    score = sum(a*b for a, b in zip(vector, row.embedding))
+                    cosine = max(0, min(1, sum(a*b for a, b in zip(vector, row.embedding))))
+                    score = cosine + 0.4 * score * (1 - cosine)
                 if score > 0:
                     yield dict(document=document, similarity=score, metadata=dict(
                         application_id=row.id, candidate_name=row.full_name,
