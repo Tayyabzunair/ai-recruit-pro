@@ -174,6 +174,10 @@ class ReleaseTests(unittest.TestCase):
             doc.new_page().insert_text((50,50),'Python Developer')
             pdf = doc.tobytes()
         page = self.client.post('/candidate/apply/1',data={'resume':(io.BytesIO(pdf),'cv.pdf')})
+        from app.worker import process_one
+        with self.app.app_context():
+            self.assertTrue(process_one())
+        page = self.client.get(page.location)
         token = re.search(rb'name="draft_token" value="([^"]+)"',page.data)[1].decode()
         result = self.client.post('/candidate/apply/finalize', data=dict(
             job_id=1, draft_token=token, full_name='Sample', skills='Python', email='candidate@example.com'))

@@ -154,6 +154,10 @@ def delete_job(job_id):
     ResumeDraft.query.filter_by(job_id=job.id).delete()
     title = job.title
     audit('job_deleted', job.id)
+    from app.worker import enqueue
+    for (key,) in db.session.query(Application.object_key).filter(
+            Application.job_id == job.id, Application.object_key.isnot(None)):
+        enqueue('erase', key=key)
     db.session.delete(job)
     db.session.commit()
     flash(f'Job "{title}" deleted.', 'info')
@@ -251,10 +255,11 @@ def view_resume(app_id):
 
     audit('resume_downloaded', application.id)
     db.session.commit()
-    if application.pdf:
+    if application.pdf or application.object_key:
+        from app.services.documents import read
         from flask import send_file
         from io import BytesIO
-        return send_file(BytesIO(application.pdf), mimetype='application/pdf',
+        return send_file(BytesIO(application.pdf or read(application.object_key)), mimetype='application/pdf',
                          download_name='resume.pdf', as_attachment=True)
     if not application.resume_filename:
         abort(404)

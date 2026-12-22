@@ -22,6 +22,9 @@ def register_commands(app):
         rows = query.order_by(Application.id).limit(100).with_for_update(skip_locked=True).all()
         for row in rows:
             db.session.add(Audit(action='application_retired', target=row.id))
+            if row.object_key:
+                from app.worker import enqueue
+                enqueue('erase', key=row.object_key)
             db.session.delete(row)
         db.session.commit()
         click.echo(f'Retired {len(rows)} records (maximum 100 per run)')

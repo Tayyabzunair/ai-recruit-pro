@@ -140,6 +140,15 @@ def apply(job_id):
 
         consent = datetime.utcnow() if current_app.config['GENAI_API_KEY'] and request.form.get('ai_consent') == 'yes' else None
         pdf = file.read()
+        if current_app.config['WORKER_ENABLED']:
+            draft = ResumeDraft(token=secrets.token_hex(32), user_id=current_user.id,
+                                job_id=job.id, expires_at=datetime.utcnow()+timedelta(minutes=30),
+                                pdf=pdf, text='', ai_consent_at=consent, state='queued')
+            db.session.add(draft)
+            enqueue('parse', token=draft.token)
+            audit('draft_created', job.id)
+            db.session.commit()
+            return redirect(url_for('candidate.draft_status', token=draft.token))
         try:
             if current_app.config['RELEASE']:
                 raw_text, pdf = filter_upload(pdf)
@@ -171,6 +180,25 @@ def apply(job_id):
     return render_template('candidate/apply.html', job=job)
 
 
+@candidate_bp.get('/draft/<token>')
+@candidate_required
+def draft_status(token):
+    draft = ResumeDraft.query.filter_by(token=token, user_id=current_user.id).filter(
+        ResumeDraft.expires_at > datetime.utcnow()).first_or_404()
+    job = visible_jobs().filter(Job.id == draft.job_id).first_or_404()
+    if draft.state == 'ready':
+        data = dict(draft.fields or ResumeParser._empty_data())
+        for field, fallback in [('full_name', current_user.name), ('email', current_user.email)]:
+            if not data.get(field) or data[field] == 'Not Found':
+                data[field] = fallback
+        return render_template('candidate/confirm_application.html', job=job, data=data,
+                               draft_token=draft.token)
+    response = current_app.make_response(render_template('candidate/processing.html', job=job, draft=draft))
+    if draft.state == 'queued':
+        response.headers['Refresh'] = '5'
+    return response
+
+
 @candidate_bp.route('/apply/finalize', methods=['POST'])
 @candidate_required
 def finalize_application():
@@ -188,7 +216,7 @@ def finalize_application():
     draft = ResumeDraft.query.filter_by(
         token=request.form.get('draft_token', ''), user_id=current_user.id,
         job_id=job.id).filter(ResumeDraft.expires_at > datetime.utcnow()).with_for_update().first()
-    if not draft:
+    if not draft or draft.state != 'ready':
         abort(400, 'Upload expired or invalid. Please upload your PDF again.')
     skills = request.form.get('skills', '').strip()
     name = request.form.get('full_name', '').strip()
@@ -229,6 +257,9 @@ def finalize_application():
     try:
         db.session.flush()
         audit('application_submitted', application.id)
+        if current_app.config['WORKER_ENABLED'] and current_app.config['RESUME_BUCKET']:
+            application.object_key = 'resumes/' + secrets.token_hex(32)
+            enqueue('archive', application_id=application.id, key=application.object_key)
         if current_app.config['WORKER_ENABLED'] and current_app.config['SEMANTIC_SEARCH']:
             enqueue('index', application_id=application.id)
         EmailService.send_application_confirmation(application)
@@ -273,6 +304,9 @@ def my_applications():
     )
 
     return render_template('candidate/my_applications.html',
+                           drafts=ResumeDraft.query.filter_by(user_id=current_user.id).filter(
+                               ResumeDraft.expires_at > datetime.utcnow(), ResumeDraft.fields.isnot(None) |
+                               (ResumeDraft.state != 'ready')).order_by(ResumeDraft.expires_at.desc()).limit(10).all(),
                            applications=applications,
                            statuses=ApplicationStatus.ALL,
                            status_filter=status_filter)
@@ -295,6 +329,8 @@ def withdraw_application(application_id):
 
     try:
         audit('application_withdrawn', application.id)
+        if application.object_key:
+            enqueue('erase', key=application.object_key)
         db.session.delete(application)
         db.session.commit()
         flash('Application withdrawn successfully.', 'success')

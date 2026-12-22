@@ -18,7 +18,10 @@ def enqueue(kind, **data):
 
 def execute(task):
     data = json.loads(cipher().decrypt(task.payload))
-    if task.kind == 'index':
+    if task.kind in ('parse', 'archive', 'erase'):
+        from app.services import documents
+        getattr(documents, task.kind)(**data)
+    elif task.kind == 'index':
         from app.services.vector_store import VectorStore
         row = db.session.get(Application, data['application_id'])
         if row and not VectorStore.index_application(row):
@@ -62,7 +65,7 @@ def maintain():
     now = datetime.utcnow()
     ResumeDraft.query.filter(ResumeDraft.expires_at <= now).delete()
     Window.query.filter(Window.expires < int(time.time())).delete()
-    Task.query.filter(Task.available.is_(None), Task.created < now-timedelta(days=7)).delete()
+    Task.query.filter(Task.kind != "erase", Task.available.is_(None), Task.created < now-timedelta(days=7)).delete()
     Audit.query.filter(Audit.occurred < now-timedelta(days=180)).delete()
     db.session.commit()
 

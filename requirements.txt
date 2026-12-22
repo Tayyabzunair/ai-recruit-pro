@@ -31,3 +31,4 @@ requests>=2.32.5,<3
 PyOTP==2.9.0
 cryptography>=46.0.5,<50
 qrcode==8.2
+boto3>=1.35,<2

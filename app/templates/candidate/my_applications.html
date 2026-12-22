@@ -11,6 +11,9 @@
         <p class="text-slate-600 mt-1">Track your application progress</p>
     </div>
     
+    {% for draft in drafts %}
+    <a class="surface block mb-3" href="{{ url_for('candidate.draft_status',token=draft.token) }}">Résumé · {{ draft.state|capitalize }} · Expires {{ draft.expires_at.strftime('%H:%M') }} UTC →</a>
+    {% endfor %}
     <nav aria-label="Application status" class="flex gap-2 flex-wrap mb-6">
         {% for stage in [''] + statuses %}
         <a href="{{ url_for('candidate.my_applications', status=stage) }}"

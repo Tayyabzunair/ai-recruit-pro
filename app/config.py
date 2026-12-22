@@ -38,6 +38,7 @@ class Config:
     SEMANTIC_SEARCH = os.getenv('SEMANTIC_SEARCH') == '1'
 
     RELEASE = False
+    RESUME_BUCKET = os.getenv("RESUME_BUCKET")
     WORKER_ENABLED = False
     DATA_KEY = os.getenv('DATA_KEY')
     RESEND_API_KEY = os.getenv('RESEND_API_KEY')

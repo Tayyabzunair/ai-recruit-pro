@@ -37,6 +37,7 @@ class Application(db.Model):
     resume_text = db.Column(db.Text)
     resume_filename = db.Column(db.String(255))
     pdf = db.deferred(db.Column(db.LargeBinary))
+    object_key = db.Column(db.String(100))
     embedding = db.deferred(db.Column(db.JSON))
     
     # Snapshot the requirements and optional AI permission at submission.
@@ -116,6 +117,8 @@ class ResumeDraft(db.Model):
     expires_at = db.Column(db.DateTime, nullable=False, index=True)
     pdf = db.Column(db.LargeBinary, nullable=False)
     text = db.Column(db.Text, nullable=False)
+    state = db.Column(db.String(16), nullable=False, default="ready", server_default="ready")
+    fields = db.Column(db.JSON)
     summary = db.Column(db.Text)
     ai_consent_at = db.Column(db.DateTime)
 
