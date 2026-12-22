@@ -44,7 +44,7 @@
                     <span class="px-4 py-2 bg-{{ sc }}-50 text-{{ sc }}-700 text-sm font-semibold rounded-full">{{ app.status }}</span>
                     {% if app.status == 'Pending' %}
                     <form method="post" action="{{ url_for('candidate.withdraw_application', application_id=app.id) }}"
-                          onsubmit="return confirm('Withdraw this application and delete its attached résumé?')">
+                          data-confirm="Withdraw this application and delete its attached résumé?">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <button class="text-sm font-semibold text-red-700 hover:underline">Withdraw</button>
                     </form>

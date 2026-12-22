@@ -97,6 +97,10 @@ Return ONLY the JSON object:"""
         if not text:
             raise ValueError('Invalid PDF')
         
+        return cls.structured(text), text
+
+    @classmethod
+    def structured(cls, text):
         try:
             data = cls.parse_with_ai(text)
             for key, value in data.items():
@@ -104,4 +108,24 @@ Return ONLY the JSON object:"""
                     data[key] = ''
         except (ValueError, TypeError, AttributeError):
             data = cls._empty_data()
-        return data, text
+        return data
+
+
+def filter_upload(raw):
+    """Pass no environment credentials, DB handles or original filesystem path."""
+    import subprocess
+    import sys
+    import tempfile
+    from pathlib import Path
+    worker = Path(__file__).resolve().parents[1] / 'pdf_filter.py'
+    try:
+        with tempfile.TemporaryDirectory() as folder:
+            output = subprocess.run([sys.executable, '-I', str(worker)],
+                input=raw, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                check=True, cwd=folder, env={}, timeout=18).stdout
+        size = int.from_bytes(output[:4], 'big')
+        if not 0 < size <= 40000 or output[4+size:9+size] != b'%PDF-':
+            raise ValueError('Invalid output')
+        return output[4:4+size].decode(), output[4+size:]
+    except subprocess.SubprocessError as exc:
+        raise ValueError('PDF rejected') from exc

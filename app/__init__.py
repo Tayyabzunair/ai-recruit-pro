@@ -19,7 +19,10 @@ def create_app(config_name='development'):
             raise RuntimeError('Set a random SECRET_KEY of at least 32 characters')
         if config_name == 'production' and not app.config['SQLALCHEMY_DATABASE_URI'].startswith('postgresql://'):
             raise RuntimeError('Production requires a persistent PostgreSQL DATABASE_URL')
-        if os.getenv('SPACE_HOST'):
+        if app.config['RELEASE']:
+            from app.operations import check_release
+            check_release(app.config)
+        if os.getenv('SPACE_HOST') or os.getenv('HF_SPACE_HOST'):
             from werkzeug.middleware.proxy_fix import ProxyFix
             app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1)
 
@@ -31,11 +34,19 @@ def create_app(config_name='development'):
     def ready():
         from sqlalchemy import text
         try:
-            db.session.execute(text('SELECT embedding, pdf FROM applications LIMIT 0'))
+            db.session.execute(text('SELECT embedding, pdf, skills_required, ai_consent_at FROM applications LIMIT 0'))
             db.session.execute(text('SELECT token FROM resume_drafts LIMIT 0'))
+            db.session.execute(text('SELECT auth_version, otp_secret FROM users LIMIT 0'))
+            db.session.execute(text('SELECT id FROM work_queue LIMIT 0'))
         except Exception:
             db.session.rollback()
             return {'status': 'unavailable'}, 503
+        if app.config['WORKER_ENABLED']:
+            from datetime import datetime, timedelta
+            from app.models.operations import Heartbeat
+            beat = db.session.get(Heartbeat, 1)
+            if not beat or beat.seen < datetime.utcnow() - timedelta(minutes=5):
+                return {'status': 'worker unavailable'}, 503
         return {'status': 'ready'}
 
     @app.cli.command('purge-drafts')
@@ -51,8 +62,8 @@ def create_app(config_name='development'):
         if request.endpoint != 'static':
             response.headers['Cache-Control'] = 'private, no-store'
         response.headers['X-Content-Type-Options'] = 'nosniff'
-        response.headers['Referrer-Policy'] = 'same-origin'
-        response.headers['Content-Security-Policy'] = "frame-ancestors 'self' https://huggingface.co"
+        response.headers['Referrer-Policy'] = 'strict-origin'
+        response.headers['Content-Security-Policy'] = "default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-ancestors 'self' https://huggingface.co"
         return response
 
     # Initialize extensions
@@ -63,13 +74,31 @@ def create_app(config_name='development'):
     csrf.init_app(app)
     mail.init_app(app)
 
+    from app.operations import register_operations
+    register_operations(app)
+    from app.maintenance import register_commands
+    register_commands(app)
+
+    @app.cli.command('work')
+    def work():
+        from app.worker import run
+        run()
+
     # User loader
     from app.models.user import User
 
     @login_manager.user_loader
     def load_user(user_id):
-        user = db.session.get(User, int(user_id))
-        return user if user and user.is_active else None
+        uid, _, version = user_id.partition(':')
+        if not uid.isdecimal() or not (version or '0').isdecimal():
+            return None
+        user = db.session.get(User, int(uid))
+        if not user or not user.is_active or user.auth_version != int(version or '0'):
+            return None
+        if app.config['RELEASE'] and (not user.is_verified or
+                (user.is_owner and (not user.otp_secret or user.email not in app.config['RECRUITER_EMAILS']))):
+            return None
+        return user
 
     # Register blueprints
     from app.blueprints.auth import auth_bp

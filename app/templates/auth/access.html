@@ -13,7 +13,7 @@
 {% include 'components/brand.html' %}
 <div class="accessform">
 <h1>{{ 'Create your account' if signup else 'Welcome back' }}</h1>
-<p>{{ 'Choose how you’ll use AI Recruit Pro.' if signup else 'Sign in to your AI Recruit Pro workspace.' }}</p>
+<p>{{ 'Recruiter accounts need an approved email.' if signup and config.RELEASE else 'Choose how you’ll use AI Recruit Pro.' if signup else 'Sign in to your AI Recruit Pro workspace.' }}</p>
 <form method="post">
 {{ form.hidden_tag() }}
 {% if signup %}
@@ -27,11 +27,12 @@
 {{ entry(form.name, 'Full name','Your full name','name') }}
 {% endif %}
 {{ entry(form.email, 'Email address','you@company.com','email') }}
-{{ entry(form.password, 'Password', 'At least 8 characters' if signup else 'Enter your password', 'new-password' if signup else 'current-password', true) }}
+{{ entry(form.password, 'Password', ('At least 12 characters' if config.RELEASE else 'At least 8 characters') if signup else 'Enter your password', 'new-password' if signup else 'current-password', true) }}
 {% if signup %}
 {{ entry(form.confirm_password, 'Confirm password', 'Enter your password again','new-password', true) }}
 {% else %}
-<label class="remember">{{ form.remember_me() }} Keep me signed in</label>
+{% if config.RELEASE %}<a class="inline-link" href="{{ url_for('auth.recover') }}">Forgot password?</a>{% else %}
+<label class="remember">{{ form.remember_me() }} Keep me signed in</label>{% endif %}
 {% endif %}
 <button class="action wide">{{ 'Create account' if signup else 'Sign in' }} <i data-lucide="arrow-right"></i></button>
 </form>

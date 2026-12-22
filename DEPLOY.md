@@ -1,35 +1,54 @@
-# Deployment guide
+# AI Recruit Pro release guide
 
-## Private Hugging Face demo
+## Select a mode
 
-Use a clean checkout of this branch and a Python 3.12 virtual environment. The script creates a new private Docker Space under the logged-in user. It generates a signing secret and uploads only the deployment files. It refuses to overwrite an existing Space. Never put an access token in the repository.
+| Mode | Storage | Access | Integrations |
+| --- | --- | --- | --- |
+| Development | Local SQLite by default | Local testing | Optional Gemini and SMTP |
+| Private demo | Temporary SQLite | Fictional role previews, demo registration | Gemini and email disabled |
+| Production | External PostgreSQL | Verified addresses, approved recruiters, required recruiter MFA | Resend over HTTPS, optional Gemini and MiniLM |
 
-```bash
-pip install huggingface_hub
+Deployment creates a new **private** Docker Space. A private Space requires Hugging Face access in addition to the app login. Public access, paid hardware and persistent resources require separate operator decisions. There is no automatic promotion of demo accounts or records.
+
+## Create a private Space
+
+Use a clean Git checkout with Python 3.12. In a virtual environment, install the app and deployment dependencies and authenticate using an account permitted to create a Space.
+
+```sh
+pip install -r requirements.txt huggingface_hub
 hf auth login
+hf auth whoami
 python deploy_space.py ai-recruit-pro-demo
 ```
 
-Use a write-capable account. Check the printed Space URL and build logs. Open the app directly in its own tab so the browser can set session cookies. Confirm the demo banner and test with synthetic PDFs only. The home page offers recruiter and candidate demos with sample records. Sign out to switch roles. The demo stores records in temporary SQLite and disables outgoing mail and Gemini. The default image uses keyword search. To include MiniLM set the Dockerfile SEMANTIC_SEARCH build argument default to 1 before building and allow for model downloads.
+For production, first provision a dedicated empty PostgreSQL database or a verified staging copy. Enable encryption, provider backups and point-in-time recovery. [Space networking](https://huggingface.co/docs/hub/spaces-overview#networking) restricts outbound traffic. A PostgreSQL listener serving the PostgreSQL protocol with a publicly trusted certificate on port 443 or 8080 is required by the release script. Simply substituting 443 for 5432 does not provide this service. Configure DATABASE_URL with sslmode=verify-full and percent-encode credentials. Use a dedicated database role that can migrate this app's schema.
 
-## Production configuration
+Verify the sending domain with Resend. Use a restricted sending key and a sender address on that domain. Specify the recruiter allowlist as comma-separated email addresses. Removing a recruiter blocks their next authenticated request. Use an appropriate Gemini model and account only after reviewing candidate data processing terms. Without a key the app runs local search and manual entry. MiniLM is optional and requires setting the Dockerfile build argument SEMANTIC_SEARCH to 1 before building. A runtime variable alone cannot install it.
 
-Use a separate empty or backed-up PostgreSQL instance. Set DATABASE_URL with TLS according to the provider's instructions. Confirm connectivity from the host first. [Spaces networking](https://huggingface.co/docs/hub/spaces-overview#networking) restricts outbound ports to 80, 443 and 8080. Standard PostgreSQL port 5432 and SMTP port 587 are blocked. A real PostgreSQL-compatible listener is required on an allowed port. Changing the port number in a URL alone does not create one.
+Run the credential helper from the project root. It prompts without echoing input and writes a local 0600 file outside this checkout. Use the path it prints. Alternatively export the variables from a secret manager and omit --settings. The backup filename must be new, outside the repository and on secure storage.
 
-For a new private production Space run the following with DATABASE_URL already exported. The script also forwards GENAI_API_KEY if set. Store other settings in Space secrets or variables. Use a model supported by your account. Keep SMTP disabled unless a reachable relay has been tested.
-
-```bash
-python deploy_space.py ai-recruit-pro --production
+```sh
+python configure_release.py
+python deploy_space.py ai-recruit-pro --production \
+  --settings /private/path/release-secrets.json \
+  --key-backup /private/path/release-keys.json
 ```
 
-For another Docker environment provide FLASK_ENV=production, DATABASE_URL and a random SECRET_KEY (at least 32 characters). Terminate TLS at a trusted proxy. Bind only the proxy to the public network. Port 7860 serves Gunicorn. Startup runs Alembic and purges expired drafts. Use a single instance for automatic migrations. Schedule `python -m flask --app run purge-drafts` hourly. Drafts expire after 30 minutes and are also purged on successful uploads.
+The deployer sends only release files and explicitly selected settings. It generates a Flask signing key, Fernet data key and monitoring token. Move the backup to the organization's secret manager, restrict access, and remove unneeded local copies. Protect the data key separately from the database backup. Losing it makes existing MFA seeds and queued work unreadable. Do not rotate it without re-encrypting those rows. Rotating SECRET_KEY invalidates sessions and outstanding account links.
+
+For self-hosting, provide FLASK_ENV=production, PUBLIC_ORIGIN (HTTPS, no trailing slash), DATABASE_URL, SECRET_KEY, DATA_KEY, MONITOR_TOKEN, MAIL_DEFAULT_SENDER, RESEND_API_KEY and RECRUITER_EMAILS. Space host variables supply the origin on Hugging Face. Keep one trusted TLS termination hop and verify host and forwarded scheme handling. The image runs one Gunicorn process group and one database worker under a non-root account. Run only one migrating instance during startup.
+
+## Acceptance and operations
+
+1. Wait for the build to reach Running. Open the direct HTTPS application URL with an authorized browser. Test /healthz and /readyz. Readiness requires the schema and a worker heartbeat in the last five minutes. A sleeping Space cannot process mail or maintenance jobs. Select always-on infrastructure for time-sensitive workflows.
+2. Configure a monitor with private Space access. Check /readyz and GET /ops/metrics with the application's Authorization Bearer MONITOR_TOKEN header on a trusted path. If the Space proxy consumes Authorization, use the internal endpoint from an authorized container session. Alert on unavailable readiness, failed tasks, stale heartbeat or rising oldest_seconds. No external pager is provisioned by the project.
+3. Use test accounts and synthetic résumés. Verify actual delivery, email verification, reset and session invalidation, recruiter enrollment with an authenticator, backup code sign-in, allowed hosts and CSRF. Verify candidate submission with and without consent, owner isolation, search, stage changes, status notifications and withdrawal. Confirm the application and PDF survive a restart. Verify the configured Gemini model separately before claiming generated replies.
+4. The worker purges expired 30-minute drafts every 15 minutes while running, rate windows after expiration, failed jobs after seven days and audit entries after 180 days. Confirm retention with the data owner. Preview rejected records with `python -m flask --app run retire-rejections --days 180` using the approved age. Adding --apply permanently removes up to 100 eligible applications per run, including the PDF. This does not purge backups, external providers, legacy files or previously delivered notifications.
+5. Review failures using `python -m flask --app run failed-work`. After fixing the provider, use `python -m flask --app run retry-work TASK_ID` on a selected failed task. Do not resend old emails. Monitor provider bounces separately.
+6. Exercise database restore to a separate instance using pg_dump and pg_restore or the provider's snapshot tooling. Check the Alembic revision, worker, record counts, sample access controls and MFA using the correct secure key backup. Define recovery objectives and schedule repeats with the infrastructure owner.
 
 ## Upgrade and rollback
 
-1. Stop writes. Back up SQL, legacy PDFs and the old Chroma directory. Verify a restore separately. Changing DATABASE_URL does not transfer SQLite data into PostgreSQL.
-2. For a legacy installation, move PDFs out of app/static/uploads to instance/legacy_uploads on private persistent storage. Verify filenames against application ownership before restoring access. Legacy uploads are excluded from deployment. Import them into the new PDF column before moving to ephemeral hosting.
-3. Apply the migration on a staging copy. Run `python -m flask --app run db check`. Reindex from each recruiter account if using semantic search. Retire legacy vector files according to the retention policy.
-4. Check /healthz and /readyz for HTTP 200. Test login, a job post, candidate submission, another recruiter's denied access, a status change, and a restart. Verify that the production records and PDF survive.
-5. If migration fails, stop deployment. Restore the previous application and the matching snapshot. The downgrade drops new PDF and embedding columns. Preserve intervening writes before restoring.
+Stop writes before migrating. Back up SQL and legacy files. A new DATABASE_URL does not transfer local records. Legacy app/static/uploads files must be removed from web hosting and verified against the application owner before importing to private storage. Existing Chroma files are no longer used. Reindex approved records from the assistant when enabling semantic search. Legacy applications retain their recorded scores and do not grant permission for Gemini use.
 
-Review [the remaining operational and privacy work](ARCHITECTURE.md#outstanding-work-before-real-hiring) before accepting real candidate information.
+Run migrations first on a staging clone and check `python -m flask --app run db check`. If a release fails, stop traffic, reconcile writes, and restore the matching application, database and key backup. Schema downgrades drop operational data and may discard PDFs. Do not downgrade a live database.

@@ -18,7 +18,7 @@ class AIService:
             try:
                 response = requests.post(
                     f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent',
-                    headers={'x-goog-api-key': key}, timeout=(4, 35),
+                    headers={'x-goog-api-key': key}, timeout=(4, 35), allow_redirects=False,
                     json={'contents': [{'parts': [{'text': prompt}]}],
                           'generationConfig': {'temperature': 0.2, 'maxOutputTokens': 4096,
                               'responseMimeType': 'application/json' if json_mode else 'text/plain'}})

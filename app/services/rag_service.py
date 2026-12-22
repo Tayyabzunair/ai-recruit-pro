@@ -84,20 +84,14 @@ class RAGService:
         # 2. Build context from search results
         context = cls._build_context(results)
         
-        # 3. Build chat history context
-        history_text = ''
-        if chat_history:
-            recent = chat_history[-4:]  # Last 2 turns
-            for msg in recent:
-                role = '👤 User' if msg['role'] == 'user' else '🤖 You'
-                history_text += f'{role}: {msg["content"]}\n'
-        
-        # 4. Generate answer with Gemini
-        prompt = cls._build_rag_prompt(query, context, history_text)
+        # Prior local answers may contain private records. Never forward them.
+        prompt = cls._build_rag_prompt(query, context, '')
         summary = chr(10).join(
             f"{hit['metadata']['candidate_name']} · {hit['metadata']['job_title']} · {hit['metadata']['status']}"
             for hit in results)
-        answer = AIService.generate(prompt, fallback='Search results' + chr(10) + summary)
+        answer = 'Search results' + chr(10) + summary
+        if all(hit['metadata']['ai_allowed'] for hit in results):
+            answer = AIService.generate(prompt, fallback=answer)
 
         # 5. Format sources for UI
         sources = [
@@ -223,7 +217,6 @@ Provide a concise, well-formatted answer in plain text. Highlight key metrics.""
             parts.append(f"""
 [CANDIDATE {i}]
 - Name: {meta.get('candidate_name')}
-- Email: {meta.get('candidate_email')}
 - Applied for: {meta.get('job_title')}
 - Match Score: {meta.get('match_score', 0):.1f}%
 - Experience: {meta.get('experience_years', 0)} years

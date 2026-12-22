@@ -29,7 +29,7 @@ python run.py
 
 Open http://127.0.0.1:5000. Register a recruiter and post a job. Sign out, register a candidate and apply using a synthetic PDF. Return as the recruiter to review the candidate and change the status.
 
-Copy .env.example to .env for optional settings. With no API key the assistant answers statistics, job listings and keyword searches from SQL. The candidate fills in the form manually. Set GENAI_API_KEY and GEMINI_MODEL for extraction and generated replies. Install requirements-semantic.txt and set SEMANTIC_SEARCH=1 for local MiniLM retrieval. Reindex existing applications from the assistant after enabling it.
+Copy .env.example to .env for optional settings. With no API key the assistant answers statistics, job listings and keyword searches from SQL. Candidates can skip Gemini and fill in their details manually. Set GENAI_API_KEY and GEMINI_MODEL for extraction and generated replies. Install requirements-semantic.txt and set SEMANTIC_SEARCH=1 for local MiniLM retrieval. Reindex existing applications from the assistant after enabling it.
 
 ## Maintainer
 
@@ -37,6 +37,6 @@ Copy .env.example to .env for optional settings. With no API key the assistant a
 
 ## Interface development
 
-Compiled CSS, Inter, Lucide icons and Alpine are served from app/assets. To rebuild after template or style changes use Node 22 or later, run `npm ci --ignore-scripts` and then `npm run build`. Commit regenerated assets alongside the source changes. No Node runtime is needed on the server.
+Compiled CSS, Inter, Lucide icons and JavaScript are served from app/assets. To rebuild after template or style changes use Node 22 or later, run `npm ci --ignore-scripts` and then `npm run build`. Commit regenerated assets alongside the source changes. No Node runtime is needed on the server.
 
 In demo mode the home page opens sample recruiter and candidate workspaces with fictional records. Sign out and return to the home page to switch roles in the same browser. Data is temporary. Do not use personal information.

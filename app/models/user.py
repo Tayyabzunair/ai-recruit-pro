@@ -24,6 +24,14 @@ class User(UserMixin, db.Model):
     is_active = db.Column(db.Boolean, default=True)
     is_verified = db.Column(db.Boolean, default=False)
     
+    auth_version = db.Column(db.Integer, nullable=False, default=0, server_default='0')
+    otp_secret = db.Column(db.LargeBinary)
+    otp_step = db.Column(db.BigInteger)
+    recovery = db.Column(db.JSON)
+
+    def get_id(self):
+        return f'{self.id}:{self.auth_version}'
+
     # Timestamps
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

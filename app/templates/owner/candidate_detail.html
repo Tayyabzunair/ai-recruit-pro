@@ -35,7 +35,7 @@
             
             <!-- AI Summary -->
             {% if application.ai_summary %}
-            <div class="bg-primary-600 rounded-2xl border border-primary-200 p-6">
+            <div class="bg-primary-50 rounded-2xl border border-primary-200 p-6">
                 <div class="flex items-center gap-2 mb-3">
                     <div class="w-8 h-8 bg-primary-600 rounded-lg flex items-center justify-center">
                         <i data-lucide="sparkles" class="w-4 h-4 text-white"></i>
@@ -129,7 +129,7 @@
                     <div class="absolute text-3xl font-bold">{{ application.match_score|round|int }}%</div>
                 </div>
                 <div class="font-semibold text-slate-900">Match score at submission</div>
-                <p class="text-xs text-slate-500 mt-2">Up to 70 points for skill overlap, 20 baseline points and up to 10 for additional skills. Review the résumé before deciding.</p>
+                <p class="text-xs text-slate-500 mt-2">{% if application.skills_required is not none %}{{ skill_analysis.matched|length }} of {{ skill_analysis.matched|length + skill_analysis.missing|length }} required skills listed at submission. Synonyms count once.{% else %}Legacy weighted score. The original job requirements were not saved.{% endif %} Review the résumé before deciding.</p>
 
             </div>
             

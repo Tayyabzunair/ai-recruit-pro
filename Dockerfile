@@ -13,4 +13,4 @@ COPY --chown=user:user app ./app
 COPY --chown=user:user migrations ./migrations
 COPY --chown=user:user run.py start.sh ./
 EXPOSE 7860
-CMD ["sh", "start.sh"]
+CMD ["bash", "start.sh"]

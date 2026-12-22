@@ -36,7 +36,15 @@ class Config:
     EMBEDDING_MODEL = 'all-MiniLM-L6-v2'
     
     SEMANTIC_SEARCH = os.getenv('SEMANTIC_SEARCH') == '1'
-    SQLALCHEMY_ENGINE_OPTIONS = {'pool_pre_ping': True}
+
+    RELEASE = False
+    WORKER_ENABLED = False
+    DATA_KEY = os.getenv('DATA_KEY')
+    RESEND_API_KEY = os.getenv('RESEND_API_KEY')
+    RECRUITER_EMAILS = {x.strip().lower() for x in os.getenv('RECRUITER_EMAILS','').split(',') if x.strip()}
+    MONITOR_TOKEN = os.getenv('MONITOR_TOKEN')
+    PUBLIC_ORIGIN = os.getenv('PUBLIC_ORIGIN')
+    SQLALCHEMY_ENGINE_OPTIONS = {'pool_pre_ping': True, 'hide_parameters': True}
 
     # Mail
     MAIL_SERVER = os.environ.get('MAIL_SERVER', 'smtp.gmail.com')
@@ -44,7 +52,7 @@ class Config:
     MAIL_USE_TLS = os.environ.get('MAIL_USE_TLS', 'True') == 'True'
     MAIL_USERNAME = os.environ.get('MAIL_USERNAME')
     MAIL_PASSWORD = os.environ.get('MAIL_PASSWORD')
-    MAIL_DEFAULT_SENDER = MAIL_USERNAME
+    MAIL_DEFAULT_SENDER = os.getenv('MAIL_DEFAULT_SENDER') or MAIL_USERNAME
 
 
 class DevelopmentConfig(Config):
@@ -58,7 +66,14 @@ class ProductionConfig(Config):
     REMEMBER_COOKIE_SECURE = True
     REMEMBER_COOKIE_SAMESITE = 'Lax'
     PREFERRED_URL_SCHEME = 'https'
-    TRUSTED_HOSTS = [os.environ['SPACE_HOST']] if os.getenv('SPACE_HOST') else None
+    SQLALCHEMY_ENGINE_OPTIONS = dict(Config.SQLALCHEMY_ENGINE_OPTIONS,
+        connect_args={'connect_timeout': 10, 'sslrootcert': '/etc/ssl/certs/ca-certificates.crt'})
+    RELEASE = True
+    PERMANENT_SESSION_LIFETIME = timedelta(hours=8)
+    WORKER_ENABLED = True
+    SPACE_DOMAINS = (os.getenv('HF_SPACE_HOST') or os.getenv('SPACE_HOST') or '').split(',')
+    PUBLIC_ORIGIN = Config.PUBLIC_ORIGIN or ('https://' + SPACE_DOMAINS[0] if SPACE_DOMAINS[0] else None)
+    TRUSTED_HOSTS = [host.strip() for host in SPACE_DOMAINS if host.strip()] or None
     
     # Fix Render's postgres:// to postgresql://
     if Config.SQLALCHEMY_DATABASE_URI and \
@@ -70,12 +85,16 @@ class ProductionConfig(Config):
 
 class DemoConfig(ProductionConfig):
     DEMO = True
+    SQLALCHEMY_ENGINE_OPTIONS = Config.SQLALCHEMY_ENGINE_OPTIONS
+    RELEASE = WORKER_ENABLED = False
+    RESEND_API_KEY = MONITOR_TOKEN = None
     SQLALCHEMY_DATABASE_URI = 'sqlite:////tmp/recruit-demo.db'
     MAIL_USERNAME = MAIL_PASSWORD = GENAI_API_KEY = None
 
 
 class TestingConfig(Config):
     TESTING = True
+    RESEND_API_KEY = MONITOR_TOKEN = None
     SEMANTIC_SEARCH = False
     MAIL_USERNAME = GENAI_API_KEY = None
     SQLALCHEMY_DATABASE_URI = 'sqlite:///:memory:'

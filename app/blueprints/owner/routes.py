@@ -10,6 +10,7 @@ from loguru import logger
 from app.blueprints.owner import owner_bp
 from app.blueprints.owner.forms import JobForm
 from app.extensions import db
+from app.operations import audit
 from app.models.job import Job
 from app.models.user import User
 from app.models.application import Application, ApplicationStatus
@@ -91,6 +92,8 @@ def post_job():
             posted_by_id=current_user.id,
         )
         db.session.add(job)
+        db.session.flush()
+        audit('job_created', job.id)
         db.session.commit()
         logger.info(f'New job posted: {job.title} by user {current_user.id}')
         flash(f'Job "{job.title}" posted successfully!', 'success')
@@ -126,6 +129,7 @@ def edit_job(job_id):
             job.skills = form.skills.data
             job.deadline = form.deadline.data
 
+            audit('job_edited', job.id)
             db.session.commit()
             logger.info(f'Job {job.id} updated by owner {current_user.id}')
             flash(f'Job "{job.title}" updated successfully!', 'success')
@@ -149,6 +153,7 @@ def delete_job(job_id):
     from app.models.application import ResumeDraft
     ResumeDraft.query.filter_by(job_id=job.id).delete()
     title = job.title
+    audit('job_deleted', job.id)
     db.session.delete(job)
     db.session.commit()
     flash(f'Job "{title}" deleted.', 'info')
@@ -163,6 +168,7 @@ def toggle_job(job_id):
     if job.posted_by_id != current_user.id:
         abort(403)
 
+    audit('job_toggled', job.id)
     job.is_active = not job.is_active
     db.session.commit()
     flash(f'Job {"activated" if job.is_active else "deactivated"}.', 'info')
@@ -220,7 +226,7 @@ def candidate_detail(app_id):
         abort(403)
 
     from app.services.matcher import SkillMatcher
-    skill_analysis = SkillMatcher.get_matched_skills(application.skills, application.job.skills)
+    skill_analysis = SkillMatcher.get_matched_skills(application.skills, application.skills_required if application.skills_required is not None else application.job.skills)
 
     return render_template('owner/candidate_detail.html',
                            application=application,
@@ -232,7 +238,7 @@ def candidate_detail(app_id):
 @owner_required
 def update_status(app_id):
     """Update application status and notify candidate."""
-    application = Application.query.get_or_404(app_id)
+    application = Application.query.filter_by(id=app_id).with_for_update().first_or_404()
     if application.job.posted_by_id != current_user.id:
         abort(403)
 
@@ -249,15 +255,11 @@ def update_status(app_id):
     if notes is not None:
         application.notes = notes
 
-    db.session.commit()
-
-    # Send status update email only if status actually changed
+    audit('status_' + new_status if old_status != new_status else 'notes_edited', application.id)
     if old_status != new_status:
-        try:
-            from app.services.email_service import EmailService
-            EmailService.send_status_update(application, old_status, new_status)
-        except Exception as e:
-            logger.error(f'Status email failed: {type(e).__name__}')
+        from app.services.email_service import EmailService
+        EmailService.send_status_update(application, old_status, new_status)
+    db.session.commit()
 
     flash(f'Status updated to "{new_status}".', 'success')
     return redirect(url_for('owner.candidate_detail', app_id=application.id))
@@ -271,6 +273,8 @@ def view_resume(app_id):
     if application.job.posted_by_id != current_user.id:
         abort(403)
 
+    audit('resume_downloaded', application.id)
+    db.session.commit()
     if application.pdf:
         from flask import send_file
         from io import BytesIO

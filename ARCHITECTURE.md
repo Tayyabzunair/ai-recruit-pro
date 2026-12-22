@@ -1,6 +1,6 @@
 # Architecture and release notes
 
-The baseline at fdabbba is a Flask monolith. The browser receives Jinja HTML, styled with compiled Tailwind, local fonts and icons. The assistant uses a locally bundled Alpine runtime. The chat page also sends JSON. There is no independent frontend server, task queue or mobile API.
+The baseline at fdabbba is a Flask monolith. The browser receives Jinja HTML, styled with compiled Tailwind, local fonts and icons. The assistant uses locally served JavaScript and text-only message rendering. The chat page also sends JSON. There is no independent frontend server or mobile API.
 
 ```mermaid
 flowchart LR
@@ -18,7 +18,7 @@ flowchart LR
   Chat --> Retrieval[Owner scoped SQL and optional MiniLM]
   Retrieval --> SQL
   Retrieval --> Gemini
-  Owner --> Mail[Optional SMTP]
+  Owner --> Mail[PostgreSQL queue and Resend]
   Submit --> Mail
 ```
 
@@ -33,21 +33,26 @@ flowchart LR
 | Data | app/models, migrations/versions | A user can own jobs or submit applications. Each application belongs to one job and candidate. The pair is unique. |
 | Assistant | app/blueprints/chatbot, app/services/rag_service.py | Routes aggregate questions and job lists to SQL. Candidate queries retrieve up to five records for the current recruiter. |
 | Presentation | app/templates | Main, auth, candidate, owner, chatbot, shared components, errors and notification email bodies |
-| Integration | app/services | Parsing, model requests, matching, retrieval, embeddings and background mail threads |
+| Integration | app/services | Parsing, model requests, matching, retrieval, embeddings and encrypted queue and production HTTPS mail delivery |
 
 ## What changed
 
 The original upload path was web accessible and the confirmation form supplied the filename, text and summary. New PDFs enter a database draft keyed to a random token, job and account. Confirmation rechecks job availability, validates fields and consumes the draft in the application transaction. Downloads require job ownership. Pending withdrawal deletes the application including its PDF and vector.
 
-The original persistent Chroma directory would be lost on a Space rebuild. SQL now holds optional normalized vectors alongside each record. Search scans one owner's applications in batches and computes cosine similarity, with keyword overlap for unembedded records. This favors simple small deployments. Search time grows linearly and keyword and cosine scores have different scales. Benchmark with representative data before expanding. Move to indexed pgvector search and a durable worker queue when volume warrants it.
+The original persistent Chroma directory would be lost on a Space rebuild. SQL now holds optional normalized vectors alongside each record. Search scans one owner's applications in batches and computes cosine similarity, with keyword overlap for unembedded records. This favors simple small deployments. Search time grows linearly and keyword and cosine scores have different scales. Benchmark with representative data before expanding. Move to indexed vector search when volume warrants it.
 
-The skill score remains a heuristic. Normalized exact matches and half-credit substring matches contribute 70 points. The route supplies no numeric experience requirement, so every scored profile receives 20 baseline points. Additional skills add up to 10 points even when unrelated. Jobs without parsed skills score zero. Review the résumé and job criteria manually. Never use this number alone for decisions.
+New skill scores are the proportion of required normalized skills supplied by the applicant. Duplicate aliases count once. Additional skills and claimed years of experience do not inflate the score. The requirements are saved at submission. Existing legacy scores retain their original values. A submitted skill is a claim for human review. The score neither validates experience nor makes a hiring decision.
 
-Chat history stays in browser memory and the client submits up to four prior messages. Answers render as plain text. Without Gemini the assistant returns scoped records and counts directly. With Gemini enabled the parser sends up to 5,000 characters and the assistant can send names, email addresses, skills, excerpts, status and chat context. Review data processing terms and candidate disclosures before enabling it. Résumé text and model answers remain untrusted.
+## Production controls
 
-## Outstanding work before real hiring
+Account links expire after 30 minutes and use a per-user version for revocation. Verification requires the original password. A completed password reset revokes earlier sessions and leaves the second factor in place. Recruiters must be approved by email, verified and enrolled with an authenticator. Candidates can opt in from Security. Authenticator enrollment takes five minutes or less before expiry. Each recovery code works once. A user who loses both authenticator and codes needs a separately approved identity recovery procedure.
 
-- Restrict recruiter enrollment, verify addresses, add password recovery and MFA. Apply rate limits and quotas for sign-in, uploads, inference and reindexing.
-- Isolate PDF processing, scan files, limit decompression and memory, and move external calls into monitored jobs with retry policies. Email is currently best effort.
-- Establish retention, audit events, encrypted backups, restore tests and deletion procedures. Purge expired drafts regularly, including when the app is idle.
-- Tighten content policy, review model quality, test accessibility and load, and validate the integration against the actual host.
+Production PDF processing runs in a fresh subprocess with a restricted environment and limits on memory, CPU, elapsed time, page count and rendered dimensions. The filter rejects selected active content and attachments, then reconstructs a flattened document. This removes clickable links and selectable text from the downloaded copy. This is content filtering, not antivirus certification or a separate security sandbox. Deploy an independently isolated scanner for higher-risk environments.
+
+The candidate may skip Gemini. With permission, the parser sends up to 5,000 characters to the provider. Candidate search generation requires consent on all retrieved rows. Local results and previous assistant replies are not sent as chat history. Review any query before entering sensitive details. Treat model outputs as untrusted and verify against the résumé.
+
+Application writes enqueue encrypted notification payloads in the same database transaction. Optional embeddings are also queued. Workers use row locks with SKIP LOCKED, retry with backoff and stop after five unsuccessful attempts. Resend receives an idempotency key. Interactive extraction and assistant queries still run within a bounded HTTP request. Development SMTP can use a background thread.
+
+Request logs contain a request ID, route name, duration and status. Account and hiring actions create audit events. The Security page lists the signed-in user's recent events. The SQL rate limits use fixed ten-minute windows. Provider proxies can share IPs, so test throttling under representative traffic.
+
+See [deployment and recovery](DEPLOY.md) for release gates, retention, scheduling, monitoring, backups and rollback. Live provider verification, sustained performance and accessibility testing, privacy review and incident response remain operational responsibilities.

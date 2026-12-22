@@ -64,7 +64,7 @@ def seed():
             applied_at=datetime.utcnow() - timedelta(days=days),
             pdf=sample_pdf(user.name, job.title, skills), resume_filename='sample.pdf',
             resume_text=f'{user.name} {job.title} {skills}',
-            match_score=SkillMatcher.calculate_match(skills, job.skills)))
+            skills_required=job.skills, match_score=SkillMatcher.calculate_match(skills, job.skills)))
     db.session.commit()
     return {'recruiter': owner.id, 'candidate': applicants[0].id}
 

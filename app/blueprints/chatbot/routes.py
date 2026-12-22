@@ -1,7 +1,7 @@
 """
 Chatbot blueprint - RAG-powered AI assistant for owners.
 """
-from flask import render_template, request, jsonify, session
+from flask import render_template, request, jsonify, session, current_app
 from flask_login import current_user
 from loguru import logger
 
@@ -72,5 +72,19 @@ def reset():
 @owner_required
 def reindex():
     """Reindex all applications (admin tool)."""
+    if current_app.config['WORKER_ENABLED']:
+        from app.extensions import db
+        from app.worker import enqueue
+        from app.operations import audit
+        if not current_app.config['SEMANTIC_SEARCH']:
+            return jsonify(error='Semantic search disabled'), 409
+        from app.models import Application
+        rows = VectorStore._rows(current_user.id).with_entities(
+            Application.id).all()
+        for (uid,) in rows:
+            enqueue('index', application_id=uid)
+        audit('reindex_requested')
+        db.session.commit()
+        return jsonify(status='queued', indexed=len(rows))
     count = VectorStore.reindex_all(owner_id=current_user.id)
     return jsonify({'status': 'ok', 'indexed': count})

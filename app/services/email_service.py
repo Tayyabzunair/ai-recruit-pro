@@ -33,6 +33,13 @@ def send_email(subject, recipients, html_body, text_body=None):
     if isinstance(recipients, str):
         recipients = [recipients]
     
+    if current_app.config['WORKER_ENABLED']:
+        from app.worker import enqueue
+        enqueue('email', **{'from': current_app.config['MAIL_DEFAULT_SENDER'],
+                            'to': recipients, 'subject': subject.replace('\r',' ').replace('\n',' '),
+                            'html': html_body})
+        return True
+
     # Check if mail is configured
     if not current_app.config.get('MAIL_USERNAME'):
         logger.warning('⚠️ MAIL not configured, skipping email')
@@ -63,6 +70,8 @@ def _safe_url(endpoint, **kwargs):
     (e.g. when called outside a request context).
     """
     try:
+        if current_app.config['RELEASE']:
+            return current_app.config['PUBLIC_ORIGIN'] + url_for(endpoint, **kwargs)
         return url_for(endpoint, _external=True, **kwargs)
     except Exception as e:
         logger.warning(f'URL building failed for {endpoint}: {type(e).__name__}')
@@ -90,6 +99,8 @@ class EmailService:
                 html_body=html
             )
         except Exception as e:
+            if current_app.config['WORKER_ENABLED']:
+                raise
             logger.error(f'send_welcome failed: {type(e).__name__}')
     
     @staticmethod
@@ -114,6 +125,8 @@ class EmailService:
                 html_body=html
             )
         except Exception as e:
+            if current_app.config['WORKER_ENABLED']:
+                raise
             logger.error(f'send_application_received failed: {type(e).__name__}')
     
     @staticmethod
@@ -135,6 +148,8 @@ class EmailService:
                 html_body=html
             )
         except Exception as e:
+            if current_app.config['WORKER_ENABLED']:
+                raise
             logger.error(f'send_application_confirmation failed: {type(e).__name__}')
     
     @staticmethod
@@ -173,4 +188,6 @@ class EmailService:
                 html_body=html
             )
         except Exception as e:
+            if current_app.config['WORKER_ENABLED']:
+                raise
             logger.error(f'send_status_update failed: {type(e).__name__}')

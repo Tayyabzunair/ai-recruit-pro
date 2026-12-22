@@ -3,119 +3,33 @@
 
 {% block content %}
 {% include 'components/navbar.html' %}
-<div class="desk chatdesk" x-data="chatApp()">
+<div class="desk chatdesk">
 <header class="pagehead">
 <div><h1>Recruiting assistant</h1>
 <p>{{ indexed_count }} applications · {{ "Gemini enabled" if config.GENAI_API_KEY else "Local search" }}</p></div>
 <div class="flex gap-2">
-{% if config.SEMANTIC_SEARCH %}<button class="linebtn" @click="reindex()" :disabled="reindexing" x-text="reindexing ? 'Indexing…' : 'Reindex'"></button>{% endif %}
-<button class="linebtn" @click="clearChat()" :disabled="thinking || !messages.length"><i data-lucide="rotate-ccw"></i> Clear</button>
+{% if config.SEMANTIC_SEARCH %}<button class="linebtn" id="reindex">Reindex</button>{% endif %}
+<button class="linebtn" id="clear-chat" disabled><i data-lucide="rotate-ccw"></i> Clear</button>
 </div>
 </header>
 <section class="surface thread">
 <div id="chat-messages" role="log" aria-live="polite">
-<div class="starters" x-show="!messages.length">
+<div class="starters">
 <i data-lucide="messages-square"></i>
 <h2>What would you like to check?</h2>
 <p>Search your applicants by skill, check hiring totals or list your jobs.</p>
 <div class="flex flex-wrap justify-center gap-2 mt-5">
-<template x-for="question in suggestions"><button type="button" class="linebtn" @click="sendMessage(question)" x-text="question"></button></template>
+{% for suggestion in ['Hiring statistics', 'List my jobs', 'Python', 'Figma'] %}
+<button type="button" class="linebtn">{{ suggestion }}</button>
+{% endfor %}
 </div>
 </div>
-<template x-for="(msg, index) in messages" :key="index">
-<div class="message" :class="msg.role">
-<strong x-text="msg.role === 'user' ? 'You' : 'Assistant'"></strong>
-<p x-text="msg.content"></p>
-<template x-for="source in msg.sources || []" :key="source.id">
-<a class="inline-link" :href="'/owner/candidates/' + source.id" x-text="source.name + ' · ' + source.job + ' →'"></a>
-</template>
 </div>
-</template>
-<div x-show="thinking" x-cloak>Checking applications…</div>
-</div>
-<form @submit.prevent="sendCurrent()" class="compose">
-<input aria-label="Ask the assistant" x-model="currentMessage" maxlength="500" required placeholder="Search by skill or ask about your pipeline">
-<button class="action" type="submit" aria-label="Send" :disabled="thinking || !currentMessage.trim()"><i data-lucide="arrow-up"></i></button>
+<form class="compose" data-token="{{ csrf_token() }}">
+<input aria-label="Ask the assistant" maxlength="500" required placeholder="Search by skill or ask about your pipeline">
+<button class="action" type="submit" aria-label="Send" disabled><i data-lucide="arrow-up"></i></button>
 </form>
 </section>
 </div>
-<script>
-function chatApp() {
-    return {
-        messages: [],
-        currentMessage: '',
-        thinking: false,
-        reindexing: false,
-        suggestions: ['Hiring statistics', 'List my jobs', 'Python', 'Figma'],
-
-        async sendCurrent() {
-            if (!this.currentMessage.trim() || this.thinking) return;
-            const msg = this.currentMessage.trim();
-            this.currentMessage = '';
-            await this.sendMessage(msg);
-        },
-        
-        async sendMessage(message) {
-            if (this.thinking) return;
-            
-            // Add user message
-            this.messages.push({ role: 'user', content: message });
-            this.thinking = true;
-            this.scrollDown();
-            
-            try {
-                const response = await fetch('/chat/query', {
-                    method: 'POST',
-                    headers: { 'X-CSRFToken': '{{ csrf_token() }}', 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ message, history: this.messages.slice(-5, -1).map(({role, content}) => ({role, content})) })
-                });
-                
-                const data = await response.json();
-                
-                this.messages.push({
-                    role: 'assistant',
-                    content: data.reply || data.error || 'No response',
-                    sources: data.sources || []
-                });
-            } catch (err) {
-                this.messages.push({
-                    role: 'assistant',
-                    content: '⚠️ Network error. Please try again.',
-                    sources: []
-                });
-            } finally {
-                this.thinking = false;
-                this.scrollDown();
-            }
-        },
-        
-        async clearChat() {
-            if (!confirm('Clear all messages?')) return;
-            await fetch('/chat/reset', { method: 'POST', headers: { 'X-CSRFToken': '{{ csrf_token() }}' } });
-            this.messages = [];
-        },
-        
-        async reindex() {
-            if (!confirm('Reindex all your applications? This may take a moment.')) return;
-            this.reindexing = true;
-            try {
-                const res = await fetch('/chat/reindex', { method: 'POST', headers: { 'X-CSRFToken': '{{ csrf_token() }}' } });
-                const data = await res.json();
-                alert(`Reindexed ${data.indexed} applications!`);
-            } catch (e) {
-                alert('Reindex failed');
-            } finally {
-                this.reindexing = false;
-            }
-        },
-        
-        scrollDown() {
-            this.$nextTick(() => {
-                const box = document.getElementById('chat-messages');
-                if (box) box.scrollTop = box.scrollHeight;
-            });
-        }
-    };
-}
-</script>
+<script defer src="/assets/chat.js"></script>
 {% endblock %}

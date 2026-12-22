@@ -67,6 +67,7 @@ class VectorStore:
                 if score > 0:
                     yield dict(document=document, similarity=score, metadata=dict(
                         application_id=row.id, candidate_name=row.full_name,
+                        ai_allowed=row.ai_consent_at is not None,
                         candidate_email=row.email, job_title=row.job.title,
                         match_score=row.match_score or 0, status=row.status,
                         experience_years=row.experience_years, skills=row.skills))

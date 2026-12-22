@@ -47,7 +47,7 @@
                     </div>
                     <h3 class="font-semibold text-slate-900 dark:text-white mb-1">Click to upload PDF</h3>
                     <p class="text-sm text-slate-500 dark:text-slate-400">or drag and drop</p>
-                    <p class="text-xs text-slate-400 dark:text-slate-500 mt-2">PDF only, max 10MB</p>
+                    <p class="text-xs text-slate-400 dark:text-slate-500 mt-2">Text PDF · Up to 30 pages · Max {{ config.MAX_CONTENT_LENGTH // 1048576 }} MB{% if config.RELEASE %} · Recruiters receive a flattened copy{% endif %}</p>
                 </div>
                 <input type="file" id="resume" name="resume" accept=".pdf" required class="hidden">
             </label>
@@ -55,15 +55,15 @@
             <div id="file-info" class="mt-4 hidden p-4 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 rounded-xl flex items-center gap-3">
                 <i data-lucide="file-text" class="w-5 h-5 text-emerald-600 dark:text-emerald-400"></i>
                 <span id="file-name" class="font-medium text-emerald-700 dark:text-emerald-400 flex-1"></span>
-                <button type="button" onclick="clearFile()" class="text-emerald-700 dark:text-emerald-400 hover:text-emerald-900">
+                <button type="button" id="clear-file" aria-label="Remove file" class="text-emerald-700 dark:text-emerald-400 hover:text-emerald-900">
                     <i data-lucide="x" class="w-4 h-4"></i>
                 </button>
             </div>
             
             {% if config.GENAI_API_KEY %}
             <label class="flex gap-2 mt-4 text-sm">
-                <input type="checkbox" required name="ai_consent" value="yes">
-                I agree to send résumé text to Google Gemini for extraction and to allow the recruiter to query my submitted information using Gemini.
+                <input type="checkbox" name="ai_consent" value="yes">
+                Optional. I agree to send résumé text to Google Gemini for extraction and to allow the recruiter to query my submitted information using Gemini.
             </label>
             {% endif %}
             <button type="submit" id="submit-btn" disabled
@@ -75,40 +75,5 @@
     </div>
 </div>
 
-<script>
-const fileInput = document.getElementById('resume');
-const fileInfo = document.getElementById('file-info');
-const fileName = document.getElementById('file-name');
-const submitBtn = document.getElementById('submit-btn');
-const form = document.getElementById('apply-form');
-const btnText = document.getElementById('btn-text');
-const btnIcon = document.getElementById('btn-icon');
-
-fileInput.addEventListener('change', function() {
-    if (this.files[0]) {
-        fileName.textContent = this.files[0].name;
-        fileInfo.classList.remove('hidden');
-        submitBtn.disabled = false;
-        lucide.createIcons();
-    }
-});
-
-function clearFile() {
-    fileInput.value = '';
-    fileInfo.classList.add('hidden');
-    submitBtn.disabled = true;
-}
-
-form.addEventListener('submit', function() {
-    submitBtn.disabled = true;
-    // Replace sparkles icon with animated SVG spinner
-    btnIcon.innerHTML = `
-        <svg class="animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-        </svg>
-    `;
-    btnText.textContent = 'Reading your résumé…';
-});
-</script>
+<script defer src="/assets/upload.js"></script>
 {% endblock %}

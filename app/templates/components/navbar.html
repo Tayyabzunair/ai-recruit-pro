@@ -8,6 +8,7 @@
 <a class="navlink" href="{{ url_for(endpoint) }}" {% if request.endpoint == endpoint or (endpoint == 'owner.jobs' and request.endpoint in ['owner.post_job','owner.edit_job']) or (endpoint == 'owner.candidates' and request.endpoint=='owner.candidate_detail') or (endpoint == 'candidate.jobs' and request.endpoint in ['candidate.apply','candidate.job_detail']) %}aria-current="page"{% endif %}>
 <i data-lucide="{{ icon }}"></i>{{ label }}</a>
 {% endfor %}
+{% if config.RELEASE %}<a class="navlink" href="/auth/security"><i data-lucide="shield-check"></i>Security</a>{% endif %}
 </nav>
 <div class="account">
 <div class="person"><span class="avatar">{{ current_user.name[:1]|upper }}</span><div class="truncate"><strong>{{ current_user.name }}</strong><small class="block truncate">{{ "Demo workspace" if session.get("demo_examples") else current_user.email }}</small></div></div>

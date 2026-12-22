@@ -32,9 +32,15 @@ jobs:
       - name: Check PostgreSQL schema
         env:
           FLASK_ENV: production
+          PUBLIC_ORIGIN: https://localhost
+          RECRUITER_EMAILS: recruiter@example.com
+          RESEND_API_KEY: offline-ci
+          MAIL_DEFAULT_SENDER: noreply@example.com
           DATABASE_URL: postgresql://postgres:ci-only@localhost:5432/postgres
         run: |
           export SECRET_KEY="$(openssl rand -hex 32)"
+          export MONITOR_TOKEN="$(openssl rand -hex 32)"
+          export DATA_KEY="$(python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')"
           python -m flask --app run db upgrade
           python -m flask --app run db check
           python -m flask --app run purge-drafts

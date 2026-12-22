@@ -202,7 +202,7 @@ class Portal(unittest.TestCase):
             self.assertEqual(Job.query.count(), 4)
 
     def test_local_assets(self):
-        for name in ['portal.css', 'icons.js', 'alpine.js', 'inter.woff2', 'mark.svg', 'portal.js']:
+        for name in ['portal.css', 'icons.js', 'chat.js', 'upload.js', 'inter.woff2', 'mark.svg', 'portal.js']:
             with self.client.get('/assets/' + name) as asset:
                 self.assertEqual(asset.status_code, 200)
         self.assertEqual(self.client.get('/assets/uploads/cv.pdf').status_code, 404)

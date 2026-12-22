@@ -39,6 +39,10 @@ class Application(db.Model):
     pdf = db.deferred(db.Column(db.LargeBinary))
     embedding = db.deferred(db.Column(db.JSON))
     
+    # Snapshot the requirements and optional AI permission at submission.
+    skills_required = db.Column(db.Text)
+    ai_consent_at = db.Column(db.DateTime)
+
     # AI Scoring
     match_score = db.Column(db.Float, default=0.0)  # 0-100
     ai_summary = db.Column(db.Text)  # AI-generated summary
@@ -103,3 +107,4 @@ class ResumeDraft(db.Model):
     pdf = db.Column(db.LargeBinary, nullable=False)
     text = db.Column(db.Text, nullable=False)
     summary = db.Column(db.Text)
+    ai_consent_at = db.Column(db.DateTime)

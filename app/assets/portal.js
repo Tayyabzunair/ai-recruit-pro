@@ -11,3 +11,9 @@ document.querySelectorAll('[data-reveal]').forEach(button => {
   });
 });
 setTimeout(() => document.querySelectorAll('.toasts .success, .toasts .info').forEach(el => el.remove()), 5000);
+document.querySelectorAll('[data-dismiss]').forEach(button =>
+    button.addEventListener('click', () => button.parentElement.remove()));
+document.querySelectorAll('form[data-confirm]').forEach(form =>
+    form.addEventListener('submit', event => {
+        if (!confirm(form.dataset.confirm)) event.preventDefault();
+    }));

@@ -17,7 +17,9 @@ from app.models.job import Job
 from app.models.application import Application, ApplicationStatus
 from app.utils.decorators import candidate_required
 from app.utils.validators import allowed_file
-from app.services.resume_parser import ResumeParser
+from app.services.resume_parser import ResumeParser, filter_upload
+from app.operations import audit
+from app.worker import enqueue
 from app.services.matcher import SkillMatcher
 
 
@@ -136,11 +138,21 @@ def apply(job_id):
             flash('Only PDF files are allowed.', 'danger')
             return redirect(request.url)
 
-        if current_app.config['GENAI_API_KEY'] and request.form.get('ai_consent') != 'yes':
-            abort(400)
+        consent = datetime.utcnow() if current_app.config['GENAI_API_KEY'] and request.form.get('ai_consent') == 'yes' else None
         pdf = file.read()
         try:
-            data, raw_text = ResumeParser.parse(pdf)
+            if current_app.config['RELEASE']:
+                raw_text, pdf = filter_upload(pdf)
+                data = ResumeParser.structured(raw_text) if consent else ResumeParser._empty_data()
+            else:
+                raw_text = ResumeParser.extract_text(pdf)
+                if not raw_text:
+                    raise ValueError('Invalid PDF')
+                data = ResumeParser.structured(raw_text) if consent else ResumeParser._empty_data()
+            if not data['full_name'] or data['full_name'] == 'Not Found':
+                data['full_name'] = current_user.name
+            if not data['email'] or data['email'] == 'Not Found':
+                data['email'] = current_user.email
         except ValueError:
             flash('Upload a readable, unencrypted PDF with text (up to 30 pages).', 'danger')
             return redirect(request.url)
@@ -149,7 +161,8 @@ def apply(job_id):
         ResumeDraft.query.filter(ResumeDraft.expires_at <= now).delete()
         draft = ResumeDraft(token=secrets.token_hex(32), user_id=current_user.id,
                             job_id=job.id, expires_at=now + timedelta(minutes=30),
-                            pdf=pdf, text=raw_text[:10000], summary=data['summary'])
+                            pdf=pdf, text=raw_text[:10000], summary=data['summary'], ai_consent_at=consent)
+        audit('draft_created', job.id)
         db.session.add(draft)
         db.session.commit()
         return render_template('candidate/confirm_application.html',
@@ -163,7 +176,7 @@ def apply(job_id):
 def finalize_application():
     """Save the application after confirmation and auto-index to vector store."""
     job_id = request.form.get('job_id', type=int)
-    job = visible_jobs().filter(Job.id == job_id).first_or_404()
+    job = visible_jobs().filter(Job.id == job_id).with_for_update().first_or_404()
 
     existing = Application.query.filter_by(user_id=current_user.id, job_id=job_id).first()
     if existing:
@@ -193,7 +206,6 @@ def finalize_application():
     match_score = SkillMatcher.calculate_match(
         candidate_skills=skills,
         job_skills=job.skills,
-        experience_years=experience_years,
     )
 
     application = Application(
@@ -203,7 +215,7 @@ def finalize_application():
         skills=skills,
         experience_years=experience_years,
         education=request.form.get('education'),
-        ai_summary=draft.summary,
+        ai_summary=draft.summary, skills_required=job.skills or '', ai_consent_at=draft.ai_consent_at,
         pdf=draft.pdf,
         resume_filename='resume.pdf',
         resume_text=draft.text,
@@ -211,29 +223,29 @@ def finalize_application():
         status=ApplicationStatus.PENDING,
     )
 
+    from app.services.email_service import EmailService
     db.session.add(application)
     db.session.delete(draft)
     try:
+        db.session.flush()
+        audit('application_submitted', application.id)
+        if current_app.config['WORKER_ENABLED'] and current_app.config['SEMANTIC_SEARCH']:
+            enqueue('index', application_id=application.id)
+        EmailService.send_application_confirmation(application)
+        EmailService.send_application_received(application)
         db.session.commit()
     except IntegrityError:
         db.session.rollback()
         abort(409)
 
-    try:
-        from app.services.vector_store import VectorStore
-        if VectorStore.index_application(application):
-            db.session.commit()
-    except Exception:
-        db.session.rollback()
-        logger.warning('Indexing deferred')
-
-    # 🌟 Send notification emails (non-blocking, non-critical)
-    try:
-        from app.services.email_service import EmailService
-        EmailService.send_application_confirmation(application)
-        EmailService.send_application_received(application)
-    except Exception as e:
-        logger.error(f'Email notification failed: {type(e).__name__}')
+    if not current_app.config['WORKER_ENABLED'] and current_app.config['SEMANTIC_SEARCH']:
+        try:
+            from app.services.vector_store import VectorStore
+            if VectorStore.index_application(application):
+                db.session.commit()
+        except Exception:
+            db.session.rollback()
+            logger.warning('Indexing deferred')
 
     logger.info(f'Application submitted: User {current_user.id} → Job {job_id}, score={match_score}')
     flash(f'Application submitted successfully! Match score: {match_score}%', 'success')
@@ -270,7 +282,7 @@ def my_applications():
 @candidate_required
 def withdraw_application(application_id):
     """Let a candidate withdraw a pending application."""
-    application = Application.query.get_or_404(application_id)
+    application = Application.query.filter_by(id=application_id).with_for_update().first_or_404()
 
     # Ownership check
     if application.user_id != current_user.id:
@@ -282,6 +294,7 @@ def withdraw_application(application_id):
         return redirect(url_for('candidate.my_applications'))
 
     try:
+        audit('application_withdrawn', application.id)
         db.session.delete(application)
         db.session.commit()
         flash('Application withdrawn successfully.', 'success')

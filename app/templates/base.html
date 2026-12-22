@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="/assets/portal.css">
 <script defer src="/assets/icons.js"></script>
 <script defer src="/assets/portal.js"></script>
-{% if request.blueprint == 'chatbot' %}<script defer src="/assets/alpine.js"></script>{% endif %}
+
 {% block head_extra %}{% endblock %}
 </head>
 <body class="{{ 'workspace' if current_user.is_authenticated else 'public' }}">
@@ -19,7 +19,7 @@
 {% if messages %}
 <div class="toasts" role="status">
 {% for kind, message in messages %}
-<div class="{{ kind }}">{{ message }}<button type="button" aria-label="Dismiss" onclick="this.parentElement.remove()">×</button></div>
+<div class="{{ kind }}">{{ message }}<button type="button" aria-label="Dismiss" data-dismiss>×</button></div>
 {% endfor %}
 </div>
 {% endif %}

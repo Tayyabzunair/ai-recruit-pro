@@ -43,3 +43,5 @@ migrations/__pycache__/
 .coverage
 htmlcov/
 node_modules/
+release-secrets.json
+release-keys*.json

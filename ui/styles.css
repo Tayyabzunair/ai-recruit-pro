@@ -203,3 +203,4 @@ button:disabled{opacity:.55;cursor:default}
 .choices{gap:8px}.choices button{padding:10px;font-size:13px}
 .choices button svg{display:none}
 }
+.starters[hidden]{display:none}
