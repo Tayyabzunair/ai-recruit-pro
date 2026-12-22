@@ -83,3 +83,11 @@ class Roadmap(unittest.TestCase):
         self.assertIn(b'Private terms',self.client.get('/candidate/applications').data)
         self.assertEqual(self.client.post('/candidate/offers/2',data=dict(choice='Accepted')).status_code,302)
         self.assertEqual(self.client.post('/candidate/offers/2',data=dict(choice='Declined')).status_code,404)
+
+    def test_metrics(self):
+        self.app.config['MONITOR_TOKEN']='test'
+        self.assertEqual(self.client.get('/ops/metrics').status_code,404)
+        self.client.get('/owner/dashboard')
+        data=self.client.get('/ops/metrics',headers={'Authorization':'Bearer test'}).json
+        self.assertGreaterEqual(data['process_requests'],1)
+        self.assertIsNotNone(data['process_p95_ms'])

@@ -58,6 +58,11 @@ def throttle(identity, limit, seconds=600):
 
 
 def register_operations(app):
+    from collections import deque
+    from threading import Lock
+    samples = deque(maxlen=1000)
+    lock = Lock()
+
     @app.before_request
     def before():
         g.request_id = secrets.token_hex(12)
@@ -85,6 +90,8 @@ def register_operations(app):
         if hasattr(g, 'started'):
             response.headers['X-Request-ID'] = g.request_id
             if request.endpoint not in ('static', 'ready', 'live'):
+                with lock:
+                    samples.append((round((time.monotonic()-g.started)*1000, 2), response.status_code))
                 logger.info('request={} route={} status={} ms={:.0f}', g.request_id,
                             request.endpoint, response.status_code, (time.monotonic()-g.started)*1000)
         if app.config['RELEASE']:
@@ -99,7 +106,14 @@ def register_operations(app):
             abort(404)
         beat = db.session.get(Heartbeat, 1)
         oldest = db.session.query(db.func.min(Task.created)).filter(Task.available.isnot(None)).scalar()
-        return dict(queued=Task.query.filter(Task.available.isnot(None)).count(),
+        with lock:
+            recent = list(samples)
+        latency = sorted(ms for ms, _ in recent)
+        by_kind = dict(db.session.query(Task.kind, db.func.count(Task.id)).filter(
+            Task.available.isnot(None)).group_by(Task.kind).all())
+        return dict(process_requests=len(recent), process_errors=sum(s >= 500 for _, s in recent),
+                    process_p95_ms=latency[(len(latency)*95-1)//100] if latency else None,
+                    queue_by_kind=by_kind, queued=Task.query.filter(Task.available.isnot(None)).count(),
                     failed=Task.query.filter(Task.available.is_(None)).count(),
                     oldest_seconds=int((datetime.utcnow()-oldest).total_seconds()) if oldest else 0,
                     worker_healthy=bool(beat and beat.seen > datetime.utcnow()-timedelta(minutes=5)))
