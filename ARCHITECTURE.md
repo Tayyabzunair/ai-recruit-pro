@@ -28,12 +28,20 @@ flowchart LR
 | --- | --- | --- |
 | Startup | run.py, app/config.py, app/__init__.py, app/extensions.py | App factory, session policy, SQLAlchemy, migrations, CSRF, mail, health probes |
 | Navigation and identity | app/blueprints/main and auth, app/utils/decorators.py | Role redirects, registration, bcrypt, login and POST logout |
-| Hiring | app/blueprints/owner | Owner-scoped jobs, pipeline statistics, candidate detail, status, notes and authorized PDF downloads |
+| Hiring | app/blueprints/owner and app/services/application_workflow.py | Owner-scoped HTTP adapters; the application workflow service handles stage transitions, history, audit events and notifications |
 | Applications | app/blueprints/candidate | Filters, deadlines, private upload, confirmation, progress and withdrawal |
 | Data | app/models, migrations/versions | A user can own jobs or submit applications. Each application belongs to one job and candidate. The pair is unique. |
 | Assistant | app/blueprints/chatbot, app/services/rag_service.py | Routes aggregate questions and job lists to SQL. Candidate queries retrieve up to five records for the current recruiter. |
 | Presentation | app/templates | Main, auth, candidate, owner, chatbot, shared components, errors and notification email bodies |
 | Integration | app/services | Parsing, model requests, matching, retrieval, embeddings and encrypted queue and production HTTPS mail delivery |
+
+## Architecture roadmap
+
+The first foundation step separates the hiring workflow operation from its HTTP adapter. Request validation and current ownership checks stay in the route. The service applies a validated change, records stage history and audit activity, sends a stage notification, and commits the unit of work. Optimistic revision conflicts are translated back to the existing refresh response.
+
+The application table has composite indexes for the job and stage combinations used by pipeline lists and follow-up filters. These are additive and are applied by `4d61cb9935a7_application_query_indexes`.
+
+Next implementation steps are asynchronous resume processing and private object storage, vector search with pgvector, interview scheduling and scorecards, operational telemetry, and billing. Organization and role design requires a dedicated security review before implementation.
 
 ## What changed
 

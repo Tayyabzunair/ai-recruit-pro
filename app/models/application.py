@@ -69,6 +69,8 @@ class Application(db.Model):
     # Unique constraint - one application per user per job
     __table_args__ = (
         db.UniqueConstraint('user_id', 'job_id', name='unique_user_job_application'),
+        db.Index('ix_applications_job_status_applied', 'job_id', 'status', 'applied_at'),
+        db.Index('ix_applications_job_status_followup', 'job_id', 'status', 'follow_up'),
     )
     
     @property

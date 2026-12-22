@@ -7,14 +7,16 @@ from flask import Response, abort, flash, jsonify, redirect, render_template, re
 from flask_login import current_user
 from sqlalchemy import case, func, or_
 from sqlalchemy.orm import joinedload, load_only
-from sqlalchemy.orm.exc import StaleDataError
 
 from app.blueprints.owner import owner_bp
 from app.extensions import db
 from app.models import Application as A, Job
-from app.models.application import ApplicationStatus as Status, StageChange
+from app.models.application import ApplicationStatus as Status
 from app.operations import audit
-from app.services.email_service import EmailService
+from app.services.application_workflow import (
+    ConcurrentApplicationUpdate,
+    update_application,
+)
 from app.utils.decorators import owner_required
 
 CLOSED = (Status.HIRED, Status.REJECTED)
@@ -150,25 +152,18 @@ def save_application(app_id, board=False):
     old = row.status
     if old == stage and (row.next_action or '', row.follow_up, row.notes or '') == (action, due, notes):
         return error('No changes to save.')
-    row.next_action = action or None
-    row.follow_up = due
-    row.notes = notes or None
-    row.revision += 1
-    if old != stage:
-        row.status = stage
-        row.stage_changed_at = datetime.utcnow()
-        db.session.add(StageChange(application_id=row.id, actor_id=current_user.id,
-                                   previous=old, stage=stage, changed_at=row.stage_changed_at))
-        audit('status_' + stage, row.id)
-        EmailService.send_status_update(row, old, stage)
-    else:
-        audit('follow_up_or_notes_edited', row.id)
     try:
-        db.session.commit()
-    except StaleDataError:
-        db.session.rollback()
+        changed_stage = update_application(
+            row,
+            stage=stage,
+            follow_up=due,
+            next_action=action,
+            notes=notes,
+            actor_id=current_user.id,
+        )
+    except ConcurrentApplicationUpdate:
         return error(conflict, 409)
-    message = f'Moved to {stage}.' if old != stage else 'Application updated.'
+    message = f'Moved to {stage}.' if changed_stage else 'Application updated.'
     flash(message, 'success')
     if board:
         return jsonify(saved=True)
