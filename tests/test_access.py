@@ -87,3 +87,35 @@ class AccessTests(unittest.TestCase):
             data={'status':'Reviewed','revision':1}).status_code, 403)
         self.assertEqual(self.client.post('/chat/reindex').status_code, 403)
         self.assertEqual(self.client.get('/owner/candidates/1').status_code, 200)
+
+    def test_dashboard_priorities(self):
+        from app.models.application import HiringActivity
+        from datetime import datetime, timezone
+        with self.app.app_context():
+            for i in (1,2):
+                db.session.add(HiringActivity(application_id=i,actor=i,kind='Offer',state='Draft',details='Private terms'))
+            db.session.get(Application,1).follow_up=datetime.now(timezone.utc).date()
+            db.session.commit()
+        admin = self.client.get('/owner/dashboard').text
+        self.assertIn('Offers awaiting approval',admin)
+        self.assertNotIn('Profile2',admin)
+        self.assertNotIn('Private terms',admin)
+        self.join('Recruiter')
+        page=self.client.get('/owner/dashboard').text
+        self.assertIn('Follow-ups due',page)
+        self.assertNotIn('Offers awaiting approval',page)
+        with self.app.app_context():
+            db.session.get(Membership,(1,2)).role='Viewer'
+            db.session.commit()
+        viewer=self.client.get('/owner/dashboard').text
+        self.assertNotIn('Follow-ups due',viewer)
+        self.assertNotIn('Offers awaiting approval',viewer)
+        self.login(3)
+        self.assertNotIn('Review your offer',self.client.get('/candidate/dashboard').text)
+        with self.app.app_context():
+            HiringActivity.query.filter_by(application_id=1).one().state='Published'
+            db.session.commit()
+        self.assertIn('Review your offer',self.client.get('/candidate/dashboard').text)
+        detail=self.client.get('/candidate/applications?application=1').text
+        self.assertIn('Private terms',detail)
+        self.assertNotIn('South',detail)

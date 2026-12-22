@@ -1,41 +1,38 @@
 {% extends 'base.html' %}
+{% block title %}AI Recruit Pro · Hiring workspace{% endblock %}
 {% block content %}
-<div class="home">
-<header>{% include 'components/brand.html' %}
-<div><a class="inline-link" href="/auth/login">Sign in</a><a class="action" href="/auth/signup">Create account</a></div>
-</header>
-<section class="hero">
-<div>
-<div class="kicker">Recruitment workspace</div>
-<h1>Every role.<br>Every applicant.<br><span>One clear view.</span></h1>
-<p>Publish openings, review résumés and follow each hiring decision. Applicants can track their progress from the same portal.</p>
-{% if config.DEMO %}
-<form class="choices" method="post">
-<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-<button class="action" formaction="/demo/recruiter">Recruiter demo <i data-lucide="arrow-up-right"></i></button>
-<button class="linebtn" formaction="/demo/candidate">Candidate demo</button>
-</form>
-{% else %}
-<div class="choices"><a href="/auth/signup?role=Owner" class="action">Start hiring <i data-lucide="arrow-up-right"></i></a><a href="/auth/signup?role=Candidate" class="linebtn">Find a job</a></div>
-{% endif %}
-</div>
-<div class="art preview">
+<div class="site">
+<header class="publicbar">{% include 'components/brand.html' %}
+<nav aria-label="Product"><a href="#workspace">Product tour</a><a href="#process">How it works</a><a href="#seekers">For candidates</a></nav>
+<div><a href="/auth/login">Sign in</a><a class="action" href="/auth/signup">Get started <i data-lucide="arrow-up-right"></i></a></div></header>
+<section class="vista">
 {% include 'components/landscape.html' %}
-<div class="sample">
-<div class="paneltop"><span class="kicker">Sample pipeline</span><i data-lucide="layers"></i></div>
-<h2>Product designer</h2>
-<p>Design &nbsp; · &nbsp; Full-time &nbsp; · &nbsp; Remote</p>
-<div class="stages"><b></b><b></b><b></b><b></b></div>
-{% for initials,name,status in [('AM','Avery Morgan','Interview'),('SL','Sam Lee','Shortlisted'),('NR','Noor Rahman','Reviewed')] %}
-<div class="person"><span class="avatar">{{ initials }}</span><strong>{{ name }}</strong><span class="pill {{ status }}">{{ status }}</span></div>
-{% endfor %}
+<div class="intro">
+<h1>Hiring, in <em>focus.</em></h1>
+<p>From the first résumé to the final offer, give your team one place to review candidates and plan the next step.</p>
+{% if config.DEMO %}<form class="choices" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<button class="action" formaction="/demo/recruiter">Recruiter demo <i data-lucide="arrow-right"></i></button>
+<button class="linebtn" formaction="/demo/candidate">Candidate demo</button></form>
+{% else %}<div class="choices"><a href="/auth/signup?role=Owner" class="action">Start hiring <i data-lucide="arrow-right"></i></a><a href="/auth/signup?role=Candidate" class="linebtn">Find a job</a></div>{% endif %}
 </div>
-</div>
-</section>
-<section class="principles">
-{% for icon,name,detail in [('briefcase-business','Publish a role','List the salary, skills and closing date together.'),('file-check-2','Review applications','Compare listed skills and review the submitted résumé.'),('list-checks','Track decisions','Move applications through review, interviews and hiring.')] %}
-<article><i data-lucide="{{ icon }}"></i><h2>{{ name }}</h2><p>{{ detail }}</p></article>
-{% endfor %}
-</section>
-</div>
+<div class="showcase" id="workspace">
+<div class="tourbar"><strong><i data-lucide="panels-top-left"></i> Northline Studio</strong><span>Sample workspace</span></div>
+<div class="tourbody"><div class="tournav">
+{% for key,title,icon in [('sample-board','Pipeline','columns-3'),('agenda','Interviews','calendar-days'),('openings','Jobs','briefcase-business')] %}
+<button type="button" aria-controls="{{ key }}" aria-pressed="{{ 'true' if loop.first else 'false' }}" data-tour><i data-lucide="{{ icon }}"></i>{{ title }}</button>
+{% endfor %}</div>
+<div class="tourview" id="sample-board"><h2>Hiring pipeline</h2>
+<div class="mini-board">
+{% for stage,people in [('Reviewed',[('AM','Avery Morgan','Product Designer'),('MC','Morgan Chen','Data Analyst')]),('Shortlisted',[('SL','Sam Lee','Backend Engineer'),('AD','Alex Diaz','Data Analyst')]),('Interview',[('NR','Noor Rahman','Product Designer'),('RC','Reese Chen','Product Manager')])] %}
+<section><h3><i class="dot {{ stage }}"></i>{{ stage }} <small>2</small></h3>
+{% for initials,name,job in people %}<div class="person"><span class="avatar">{{ initials }}</span><div><strong>{{ name }}</strong><small>{{ job }}</small></div></div>{% endfor %}</section>{% endfor %}
+</div></div>
+{% for id,title,items in [('agenda','Interview schedule',[('09:30','Noor Rahman','Product Designer'),('14:00','Reese Chen','Product Manager')]),('openings','Open positions',[('PD','Product Designer','Remote'),('BE','Backend Engineer','Dubai'),('DA','Data Analyst','London')])] %}
+<div class="tourview" id="{{ id }}" hidden><h2>{{ title }}</h2>{% for tag,name,info in items %}<div class="person"><b>{{ tag }}</b><strong>{{ name }}</strong><small>{{ info }}</small></div>{% endfor %}</div>{% endfor %}
+</div></div></section>
+<section class="process" id="process"><h2>From opening to offer</h2>
+<div class="principles">{% for icon,name,detail in [('briefcase-business','Publish a role','Set the salary, skills and closing date so applicants can decide if the role fits.'),('files','Review together','Compare skills with the job requirements and leave private feedback for your team.'),('calendar-check','Coordinate interviews','Share times with candidates, complete scorecards and send offers for approval.')] %}
+<article><i data-lucide="{{ icon }}"></i><h3>{{ name }}</h3><p>{{ detail }}</p></article>{% endfor %}</div>
+<div id="seekers"><div><h2>Looking for your next role?</h2><p>Review your résumé details before applying and follow each application in your own workspace.</p></div><a class="action" href="/auth/signup?role=Candidate">Create a candidate account <i data-lucide="arrow-right"></i></a></div>
+<footer>{% include 'components/brand.html' %}<span>© {{ current_year }} AI Recruit Pro</span></footer></section></div>
 {% endblock %}

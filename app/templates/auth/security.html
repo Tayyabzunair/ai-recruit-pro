@@ -1,9 +1,10 @@
 {% extends 'base.html' %}
 {% block title %}{{ title }} · AI Recruit Pro{% endblock %}
 {% block content %}
-<div class="max-w-lg mx-auto py-10 px-6">
+<div class="security-page max-w-lg mx-auto py-10 px-6">
 {% include 'components/brand.html' %}
 <section class="surface mt-8 space-y-5">
+<i class="security-icon" data-lucide="shield-check"></i>
 <h1 class="text-2xl font-semibold">{{ title }}</h1>
 {% if mode == 'codes' %}
 <p>Keep these single-use codes in a password manager. They won’t appear again.</p>

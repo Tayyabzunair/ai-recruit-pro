@@ -46,7 +46,7 @@
 <table><thead><tr><th scope="col">Permission</th>{% for role in roles %}<th scope="col" class="{{ 'mine' if role==g.access }}">{{ role }}</th>{% endfor %}</tr></thead>
 <tbody>{% for key,label in permissions.items() %}
 <tr><th scope="row">{{ label }}</th>{% for role,grants in roles.items() %}
-<td class="{{ 'mine' if role==g.access }}">{% if key in grants %}<span class="grant" aria-hidden="true">✓</span><span class="sr-only">Allowed</span>{% else %}<span aria-hidden="true">—</span><span class="sr-only">Denied</span>{% endif %}</td>
+<td data-role="{{ role }}" class="{{ 'mine' if role==g.access }}">{% if key in grants %}<span class="grant" aria-hidden="true">✓</span><span class="sr-only">Allowed</span>{% else %}<span aria-hidden="true">—</span><span class="sr-only">Denied</span>{% endif %}</td>
 {% endfor %}</tr>{% endfor %}</tbody></table></div></section>
 {% if plan %}<section class="surface space-y-3">
 <h2 class="font-bold">{{ plan }} plan</h2>

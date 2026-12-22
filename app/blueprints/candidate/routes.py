@@ -53,7 +53,15 @@ def dashboard():
 
     applied_job_ids = {a.job_id for a in Application.query.filter_by(user_id=current_user.id).all()}
 
-    return render_template('candidate/dashboard.html',
+    from app.models.application import HiringActivity
+    upcoming = (db.session.query(HiringActivity, Job.title)
+                .join(Application, HiringActivity.application_id == Application.id)
+                .join(Job, Job.id == Application.job_id)
+                .filter(Application.user_id == current_user.id,
+                        or_(HiringActivity.state == 'Published',
+                            db.and_(HiringActivity.state == 'Scheduled', HiringActivity.starts >= datetime.utcnow())))
+                .order_by(HiringActivity.starts.asc().nullsfirst()).limit(4).all())
+    return render_template('candidate/dashboard.html', upcoming=upcoming,
                            recent_jobs=recent_jobs,
                            my_applications=my_apps,
                            applied_job_ids=applied_job_ids,
@@ -300,6 +308,9 @@ def my_applications():
     if status_filter in ApplicationStatus.ALL:
         query = query.filter_by(status=status_filter)
 
+    selected = request.args.get('application',type=int)
+    if selected:
+        query = query.filter(Application.id == selected)
     # Paginate so template can use .items / .pages / .has_prev / .has_next
     applications = query.order_by(desc(Application.applied_at)).paginate(
         page=page, per_page=10, error_out=False

@@ -1,9 +1,9 @@
-<div class="bg-white rounded-2xl border border-slate-200 p-5 hover:shadow-xl hover:border-primary-300 transition-all group">
+<div class="opening bg-white rounded-2xl border border-slate-200 p-5 hover:shadow-xl hover:border-primary-300 transition-all group">
     <div class="flex items-start justify-between mb-3">
         <div class="w-10 h-10 bg-primary-600 rounded-xl flex items-center justify-center text-white font-bold flex-shrink-0">
-            {{ job.title[0].upper() }}
+            <i data-lucide="briefcase-business" class="w-5 h-5"></i>
         </div>
-        <span class="px-2.5 py-1 bg-primary-50 text-primary-700 text-xs font-semibold rounded-full">{{ job.job_type }}</span>
+        <span class="px-2.5 py-1 bg-primary-50 text-primary-700 text-xs font-semibold rounded-full">{{ job.job_type or 'Open role' }}</span>
     </div>
     
     <h3 class="font-bold text-slate-900 mb-1 group-hover:text-primary-600 transition">{{ job.title }}</h3>
@@ -25,7 +25,7 @@
             <span class="px-3 py-1.5 bg-emerald-50 text-emerald-700 text-xs font-semibold rounded-lg">✓ Applied</span>
         {% else %}
             <a href="{{ url_for('candidate.job_detail', job_id=job.id) }}" class="px-3 py-1.5 bg-primary-600 text-white text-xs font-semibold rounded-lg hover:bg-primary-700 transition">
-                View Details
+                View role
             </a>
         {% endif %}
     </div>

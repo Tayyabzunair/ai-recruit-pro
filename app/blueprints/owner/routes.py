@@ -42,7 +42,21 @@ def dashboard():
 
     totals = {str(day): count for day, count in daily_apps}
     chart = [(day.strftime('%a'), totals.get(day.isoformat(), 0)) for day in days]
-    return render_template('owner/dashboard.html', active_jobs=active_jobs,
+    from app.models.application import HiringActivity
+    from app.services.access import can
+    queue = []
+    if can('approve'):
+        queue = (db.session.query(Application.id, Application.full_name, Job.title)
+                 .join(Job, Application.job_id == Job.id)
+                 .join(HiringActivity, HiringActivity.application_id == Application.id)
+                 .filter(owned, HiringActivity.kind == 'Offer', HiringActivity.state == 'Draft')
+                 .order_by(HiringActivity.created).limit(5).all())
+    elif can('hire'):
+        queue = (db.session.query(Application.id, Application.full_name, Job.title)
+                 .join(Job, Application.job_id == Job.id)
+                 .filter(owned, Application.follow_up <= today)
+                 .order_by(Application.follow_up).limit(5).all())
+    return render_template('owner/dashboard.html', active_jobs=active_jobs, queue=queue,
                            total_applications=sum(counts.values()), counts=counts,
                            pending_count=counts.get(ApplicationStatus.PENDING, 0),
                            hired_count=counts.get(ApplicationStatus.HIRED, 0),

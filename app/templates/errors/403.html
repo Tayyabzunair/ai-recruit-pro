@@ -1,17 +1,6 @@
-{% extends "base.html" %}
-{% block title %}403 - Access Forbidden{% endblock %}
+{% extends 'base.html' %}
+{% block title %}Access restricted · AI Recruit Pro{% endblock %}
 {% block content %}
-<div class="min-h-screen flex items-center justify-center px-6 bg-gradient-to-br from-slate-50 to-indigo-50 dark:from-dark-300 dark:to-dark-200">
-    <div class="text-center max-w-md">
-        <div class="text-9xl font-display font-bold gradient-text mb-4">403</div>
-        <h1 class="text-3xl font-bold text-slate-900 dark:text-white mb-3">Access Forbidden</h1>
-        <p class="text-slate-600 dark:text-slate-400 mb-8">
-            You don't have permission to access this page. If you think this is a mistake, please contact support.
-        </p>
-        <a href="{{ url_for('main.index') }}" 
-           class="inline-flex items-center gap-2 px-6 py-3 bg-primary-600 text-white rounded-xl font-semibold shadow-lg hover:shadow-xl  transition">
-            <i data-lucide="home" class="w-4 h-4"></i> Go Home
-        </a>
-    </div>
-</div>
+<div class="error-view">{% include 'components/landscape.html' %}
+<div>{% include 'components/brand.html' %}<strong>403</strong><h1>Access restricted</h1><p>Your current role does not allow this action. Ask your workspace admin about access.</p><a class="action" href="/"><i data-lucide="arrow-left"></i> Return home</a></div></div>
 {% endblock %}

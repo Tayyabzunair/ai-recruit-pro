@@ -2,18 +2,23 @@
 {% block title %}My overview · AI Recruit Pro{% endblock %}
 {% block content %}
 {% include 'components/navbar.html' %}
-<div class="desk">
-<header class="pagehead"><div><h1>My overview</h1><p>Track your applications and explore new openings.</p></div>
+<div class="desk overview candidate-home">
+<header class="pagehead"><div><h1><span class="sr-only">My overview · </span>Welcome, {{ current_user.name.split()|first }}</h1><p>Track your applications and discover open roles.</p></div>
 <a href="/candidate/jobs" class="action"><i data-lucide="search"></i> Find jobs</a></header>
 <div class="metrics">
 {% for label,count,status,icon in [('Applications',total_applied,'','files'),('Shortlisted',shortlisted,'Shortlisted','bookmark'),('Interviews',interviews,'Interview','calendar-days'),('Hired',hired,'Hired','user-check')] %}
 <a href="{{ url_for('candidate.my_applications',status=status) }}"><i data-lucide="{{ icon }}"></i>{{ label }}<strong>{{ count }}</strong></a>
 {% endfor %}
 </div>
+{% if upcoming %}<section class="surface">
+<div class="paneltop"><h2>Next steps</h2></div>
+{% for item,title in upcoming %}<a class="person" href="{{ url_for('candidate.my_applications',application=item.application_id) }}#application-{{ item.application_id }}"><span class="avatar"><i class="w-4" data-lucide="{{ 'calendar' if item.starts else 'file-text' }}"></i></span><div><strong>{{ title }}</strong><small>{{ item.starts.strftime('Interview · %d %b %Y at %H:%M UTC') if item.starts else 'Review your offer' }}</small></div><i class="ml-auto w-4" data-lucide="arrow-right"></i></a>{% endfor %}
+</section>{% endif %}
 <section class="surface">
 <div class="paneltop"><h2>Recent applications</h2><a href="/candidate/applications" class="inline-link">View all →</a></div>
 {% for row in my_applications %}
-<a class="person record" href="{{ url_for('candidate.job_detail',job_id=row.job.id) }}"><span class="avatar">{{ row.job.title[:1] }}</span><div><strong>{{ row.job.title }}</strong><small>{{ row.job.company }}</small></div><span class="pill {{ row.status }}">{{ row.status }}</span><small>{{ row.applied_at.strftime('%d %b') }}</small></a>
+<a class="person record" href="{{ url_for('candidate.job_detail',job_id=row.job.id) }}"><span class="avatar">{{ row.job.title[:1] }}</span><div><strong>{{ row.job.title }}</strong><small>{{ row.job.company }}</small></div>{% set steps = ['Pending','Reviewed','Shortlisted','Interview','Hired'] %}
+{% if row.status in steps %}<span class="milestones" aria-hidden="true">{% for stage in steps %}<i class="{{ 'reached' if loop.index0 <= steps.index(row.status) }}"></i>{% endfor %}</span>{% endif %}<span class="pill {{ row.status }}">{{ row.status }}</span><small>{{ row.applied_at.strftime('%d %b') }}</small></a>
 {% else %}<div class="blank"><i data-lucide="files"></i><h3>No applications yet</h3><p>Once you apply, you can follow each decision here.</p><a class="inline-link" href="/candidate/jobs">Explore openings →</a></div>{% endfor %}
 </section>
 <div class="paneltop"><h2>Latest openings</h2><a class="inline-link" href="/candidate/jobs">Browse all →</a></div>

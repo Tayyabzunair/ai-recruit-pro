@@ -2,6 +2,7 @@
 <div class="entry">
 <label for="{{ field.id }}">{{ title }}</label>
 <div class="relative">
+<i class="fieldicon" data-lucide="{{ 'lock-keyhole' if secret else 'mail' if field.id=='email' else 'user-round' }}"></i>
 {{ field(placeholder=placeholder, autocomplete=autocomplete, class='control') }}
 {% if secret %}<button type="button" data-reveal aria-label="Show password" aria-pressed="false"><i data-lucide="eye"></i></button>{% endif %}
 </div>
@@ -37,7 +38,7 @@
 <button class="action wide">{{ 'Create account' if signup else 'Sign in' }} <i data-lucide="arrow-right"></i></button>
 </form>
 {% if config.DEMO and not signup %}
-<div class="switch"><a href="/">Explore the demo without signing in →</a></div>
+<div class="switch"><a href="/">Explore the demo →</a></div>
 {% endif %}
 <div class="switch">{{ 'Already have an account?' if signup else 'New to AI Recruit Pro?' }}
 <a href="{{ url_for('auth.login' if signup else 'auth.signup') }}">{{ 'Sign in' if signup else 'Create an account' }}</a></div>
@@ -46,7 +47,7 @@
 </section>
 <aside class="art">
 {% include 'components/landscape.html' %}
-<div class="artcopy"><h2>See where you<br>stand<span>.</span></h2>
-<p>From the first application to the final decision, follow every stage in one place.</p></div>
+<div class="artcopy"><h2>Every step,<br><em>in sight.</em></h2>
+<p>Follow applications, interviews and offers from one workspace.</p></div>
 </aside>
 </div>

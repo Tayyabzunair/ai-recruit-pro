@@ -34,23 +34,23 @@
             </div>
             
             {% if can('review') %}{% include 'owner/activity.html' %}{% endif %}
-            <!-- AI Summary -->
+            <!-- Résumé summary -->
             {% if can('review') and application.ai_summary %}
             <div class="bg-primary-50 rounded-2xl border border-primary-200 p-6">
                 <div class="flex items-center gap-2 mb-3">
                     <div class="w-8 h-8 bg-primary-600 rounded-lg flex items-center justify-center">
-                        <i data-lucide="sparkles" class="w-4 h-4 text-white"></i>
+                        <i data-lucide="text-search" class="w-4 h-4 text-white"></i>
                     </div>
-                    <h2 class="font-bold text-slate-900">AI Summary</h2>
+                    <h2 class="font-bold text-slate-900">Résumé summary</h2>
                 </div>
                 <p class="text-slate-700 leading-relaxed">{{ application.ai_summary }}</p>
             </div>
             {% endif %}
             
-            <!-- Skills Analysis -->
+            <!-- Skills analysis -->
             <div class="bg-white rounded-2xl border border-slate-200 p-6">
                 <h2 class="font-bold text-slate-900 mb-4 flex items-center gap-2">
-                    <i data-lucide="target" class="w-5 h-5 text-primary-600"></i> Skills Analysis
+                    <i data-lucide="target" class="w-5 h-5 text-primary-600"></i> Skills analysis
                 </h2>
                 
                 <div class="space-y-4">
@@ -172,11 +172,11 @@
             <!-- Resume -->
             <div class="bg-white rounded-2xl border border-slate-200 p-6">
                 <h3 class="font-bold text-slate-900 mb-3 flex items-center gap-2">
-                    <i data-lucide="file-text" class="w-5 h-5 text-red-600"></i> Resume
+                    <i data-lucide="file-text" class="w-5 h-5 text-primary-600"></i> Resume
                 </h3>
                 <a href="{{ url_for('owner.view_resume', app_id=application.id) }}" target="_blank" 
-                   class="flex items-center justify-center gap-2 w-full py-3 bg-red-50 text-red-700 rounded-xl font-semibold hover:bg-red-100 transition">
-                    <i data-lucide="external-link" class="w-4 h-4"></i> Download PDF
+                   class="flex items-center justify-center gap-2 w-full py-3 bg-primary-50 text-primary-700 rounded-xl font-semibold hover:bg-primary-100 transition">
+                    <i data-lucide="external-link" class="w-4 h-4"></i> Download résumé
                 </a>
             </div>
             {% endif %}

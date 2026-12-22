@@ -13,7 +13,7 @@
 </head>
 <body class="{{ 'workspace' if current_user.is_authenticated else 'public' }}">
 {% if config.DEMO %}
-<div class="notice" role="status"><strong>Private demo</strong> · Synthetic data only · Temporary storage · Gemini and email disabled</div>
+<div class="notice" role="status"><i data-lucide="flask-conical"></i><strong>Demo</strong> · Synthetic data only<span> · Temporary storage · Email and Gemini are off</span></div>
 {% endif %}
 {% with messages = get_flashed_messages(with_categories=true) %}
 {% if messages %}
@@ -24,7 +24,8 @@
 </div>
 {% endif %}
 {% endwith %}
-<main>{% block content %}{% endblock %}</main>
+<a class="skiplink" href="#content">Skip to content</a>
+<main id="content">{% block content %}{% endblock %}</main>
 {% block scripts %}{% endblock %}
 </body>
 </html>

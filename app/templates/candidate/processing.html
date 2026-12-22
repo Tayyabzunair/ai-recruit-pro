@@ -1,6 +1,8 @@
 {% extends 'base.html' %}
+{% block title %}Résumé upload · AI Recruit Pro{% endblock %}
 {% block content %}{% include 'components/navbar.html' %}
-<section class="surface max-w-3xl mx-auto my-8">
+<div class="desk"><section class="surface processing max-w-3xl mx-auto my-8" role="status">
+<i data-lucide="{{ 'file-clock' if draft.state=='queued' else 'file-warning' }}"></i>
 <h1 class="text-2xl font-bold">{{ job.title }}</h1>
 {% if draft.state == 'queued' %}
 <p class="my-4">Preparing your résumé. This page refreshes automatically. You can return from My applications until {{ draft.expires_at.strftime('%H:%M') }} UTC.</p>
@@ -8,4 +10,4 @@
 {% else %}
 <p class="my-4">We couldn't read this file. Choose a text PDF with up to 30 pages and no password.</p>
 <a class="inline-link" href="{{ url_for('candidate.apply', job_id=job.id) }}">Upload another file</a>
-{% endif %}</section>{% endblock %}
+{% endif %}</section></div>{% endblock %}

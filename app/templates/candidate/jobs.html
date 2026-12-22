@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Browse Jobs | AI Recruit Pro{% endblock %}
+{% block title %}Find jobs | AI Recruit Pro{% endblock %}
 
 {% block content %}
 {% include 'components/navbar.html' %}
@@ -7,8 +7,8 @@
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
     
     <div class="mb-6">
-        <h1 class="text-3xl font-display font-bold text-slate-900">Browse Jobs</h1>
-        <p class="text-slate-600 mt-1">{{ jobs.total }} opportunities waiting for you</p>
+        <h1 class="text-3xl font-display font-bold text-slate-900">Find jobs</h1>
+        <p class="text-slate-600 mt-1">{{ jobs.total }} open {{ 'role' if jobs.total==1 else 'roles' }}</p>
     </div>
     
     <!-- Search & Filters -->
