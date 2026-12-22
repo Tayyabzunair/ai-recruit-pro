@@ -104,3 +104,18 @@ class Roadmap(unittest.TestCase):
             self.assertTrue(billing.allow_opening(1))
             self.assertFalse(billing.allow_opening(1))
             self.assertFalse(billing.allow_opening(2))
+
+    def test_integrations(self):
+        import json
+        from app.services.integrations import deliver
+        self.app.config['WORKSPACE_INTEGRATIONS']=json.dumps({'1':dict(
+            token='x'*32,secret='y'*32,url='https://example.com/events')})
+        headers={'Authorization':'Bearer '+'x'*32}
+        path='/api/v1/workspaces/{}/pipeline'
+        self.assertEqual(self.client.get(path.format(2),headers=headers).status_code,404)
+        rows=self.client.get(path.format(1),headers=headers).json['counts']
+        self.assertEqual(rows,[dict(job_id=1,stage='Pending',count=1)])
+        with self.app.app_context(), patch('app.services.integrations.requests.post') as post:
+            post.return_value.status_code=204
+            deliver('abc',dict(workspace=1))
+            self.assertIn('X-Recruit-Signature',post.call_args.kwargs['headers'])

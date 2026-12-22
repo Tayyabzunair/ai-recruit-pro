@@ -14,7 +14,7 @@ from huggingface_hub import HfApi
 def settings_for_release(path):
     required = {'DATABASE_URL', 'RESEND_API_KEY', 'MAIL_DEFAULT_SENDER', 'RECRUITER_EMAILS'}
     allowed = required | {'GENAI_API_KEY', 'GEMINI_MODEL', 'STRIPE_SECRET_KEY', 'STRIPE_PRICE_ID',
-                          'FREE_JOB_LIMIT', 'RESUME_BUCKET', 'AWS_ACCESS_KEY_ID',
+                          'WORKSPACE_INTEGRATIONS', 'FREE_JOB_LIMIT', 'RESUME_BUCKET', 'AWS_ACCESS_KEY_ID',
                           'AWS_SECRET_ACCESS_KEY', 'AWS_DEFAULT_REGION'}
     values = {}
     if path:

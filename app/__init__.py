@@ -79,6 +79,8 @@ def create_app(config_name='development'):
 
     from app.operations import register_operations
     register_operations(app)
+    from app.services.integrations import register
+    register(app)
     from app.maintenance import register_commands
     register_commands(app)
 

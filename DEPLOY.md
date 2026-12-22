@@ -86,3 +86,9 @@ The authenticated metrics endpoint includes outstanding work by type, the last 1
 ## Workspace subscriptions
 
 Set STRIPE_SECRET_KEY and STRIPE_PRICE_ID for a recurring price and enable the hosted customer portal. Start with Stripe test credentials. Only production mode activates billing. FREE_JOB_LIMIT defaults to three enabled listings including expired listings until manually disabled. The Team screen links founders to checkout or customer management. Entitlements are read directly when visiting Team or opening jobs beyond the limit. Cancellation preserves existing jobs. No pricing or payment account is provisioned by the app.
+
+## Reporting integrations
+
+The operator can configure WORKSPACE_INTEGRATIONS as a JSON object keyed by founder ID. Each entry can contain a distinct random token for reports, an HTTPS url for event delivery and a separate random secret for signing. Use at least 32 characters per credential. Configure trusted destinations only. GET /api/v1/workspaces/{id}/pipeline requires the corresponding Bearer token and returns counts by job and stage. To revoke access remove the entry and restart web and worker roles.
+
+For application.submitted and stage.changed deliveries verify X-Recruit-Signature as the hex HMAC-SHA256 of X-Recruit-Time, a period and the raw body using the workspace secret. Reject stale timestamps and deduplicate by event id. Events carry identifiers, revision and stage. Failed deliveries use the existing retry queue.

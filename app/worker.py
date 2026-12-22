@@ -26,6 +26,9 @@ def execute(task):
         row = db.session.get(Application, data['application_id'])
         if row and not VectorStore.index_application(row):
             raise RuntimeError('Embedding unavailable')
+    elif task.kind == 'webhook':
+        from app.services.integrations import deliver
+        deliver(task.id, data)
     elif task.kind == 'email':
         if data.get('expires', float('inf')) < time.time():
             return

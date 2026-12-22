@@ -38,6 +38,7 @@ class Config:
     SEMANTIC_SEARCH = os.getenv('SEMANTIC_SEARCH') == '1'
 
     RELEASE = False
+    WORKSPACE_INTEGRATIONS = os.getenv('WORKSPACE_INTEGRATIONS')
     STRIPE_SECRET_KEY = os.getenv('STRIPE_SECRET_KEY')
     STRIPE_PRICE_ID = os.getenv('STRIPE_PRICE_ID')
     FREE_JOB_LIMIT = int(os.getenv('FREE_JOB_LIMIT', '3'))
@@ -89,6 +90,7 @@ class ProductionConfig(Config):
 
 class DemoConfig(ProductionConfig):
     DEMO = True
+    WORKSPACE_INTEGRATIONS = None
     SQLALCHEMY_ENGINE_OPTIONS = Config.SQLALCHEMY_ENGINE_OPTIONS
     RELEASE = WORKER_ENABLED = False
     RESEND_API_KEY = MONITOR_TOKEN = None

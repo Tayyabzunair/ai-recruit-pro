@@ -43,6 +43,8 @@ def update_application(row, *, stage, follow_up, next_action, notes, actor_id):
     try:
         db.session.flush()
         if changed_stage:
+            from app.services.integrations import publish
+            publish(row, 'stage.changed')
             EmailService.send_status_update(row, previous, stage)
         db.session.commit()
     except StaleDataError as exc:

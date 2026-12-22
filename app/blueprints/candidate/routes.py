@@ -257,6 +257,8 @@ def finalize_application():
     try:
         db.session.flush()
         audit('application_submitted', application.id)
+        from app.services.integrations import publish
+        publish(application,'application.submitted')
         if current_app.config['WORKER_ENABLED'] and current_app.config['RESUME_BUCKET']:
             application.object_key = 'resumes/' + secrets.token_hex(32)
             enqueue('archive', application_id=application.id, key=application.object_key)
