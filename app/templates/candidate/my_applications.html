@@ -1,33 +1,55 @@
 {% extends "base.html" %}
-{% block title %}My Applications | AI Recruit Pro{% endblock %}
+{% block title %}My applications | AI Recruit Pro{% endblock %}
 
 {% block content %}
 {% include 'components/navbar.html' %}
 
 <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
     
-    <div class="mb-6" data-aos="fade-down">
-        <h1 class="text-3xl font-display font-bold text-slate-900">My Applications</h1>
-        <p class="text-slate-600 mt-1">Track your application progress</p>
+    <div class="mb-6">
+        <h1 class="text-3xl font-display font-bold text-slate-900">My applications</h1>
+        <p class="text-slate-600 mt-1">Review interview times, offers and updates from hiring teams.</p>
     </div>
     
+    {% if request.args.get('application') %}<a class="inline-link mb-4" href="{{ url_for('candidate.my_applications') }}">← All applications</a>{% endif %}
+    {% for draft in drafts %}
+    <a class="surface block mb-3" href="{{ url_for('candidate.draft_status',token=draft.token) }}">Résumé · {{ draft.state|capitalize }} · Expires {{ draft.expires_at.strftime('%H:%M') }} UTC →</a>
+    {% endfor %}
+    <nav aria-label="Application status" class="status-filters flex gap-2 flex-wrap mb-6">
+        {% for stage in [''] + statuses %}
+        <a href="{{ url_for('candidate.my_applications', status=stage) }}"
+           class="px-3 py-2 rounded-lg text-sm {{ 'bg-primary-600 text-white' if status_filter == stage else 'bg-white text-slate-700 border' }}">{{ stage or 'All' }}</a>
+        {% endfor %}
+    </nav>
     {% if applications.items %}
     <div class="space-y-4">
         {% for app in applications.items %}
-        <div class="bg-white rounded-2xl border border-slate-200 p-6 hover:shadow-lg transition" data-aos="fade-up">
+        <div id="application-{{ app.id }}" class="bg-white rounded-2xl border border-slate-200 p-6 hover:shadow-lg transition">
             <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
                 <div class="flex items-start gap-4 flex-1">
-                    <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-primary-500 to-purple-600 flex items-center justify-center text-white font-bold flex-shrink-0">
+                    <div class="w-12 h-12 rounded-xl bg-primary-600 flex items-center justify-center text-white font-bold flex-shrink-0">
                         {{ app.job.title[0].upper() }}
                     </div>
                     <div class="flex-1">
                         <h3 class="font-bold text-slate-900">{{ app.job.title }}</h3>
+                        {% for item in app.activities if item.state in ['Scheduled','Published','Accepted','Declined'] %}
+                        <div class="meeting my-3 border-t py-2">
+                        <strong>{{ item.kind }} · {{ item.state }}</strong>
+                        {% if item.starts %}{{ item.starts.strftime('%d %b %Y %H:%M UTC') }}
+                        <a class="inline-link" href="{{ url_for('candidate.calendar_file',item_id=item.id) }}">Add to calendar</a>{% endif %}
+                        <p class="whitespace-pre-wrap">{{ item.details }}</p>
+                        {% if item.state == 'Published' and app.status not in ['Rejected','Hired'] %}
+                        <form method="post" action="{{ url_for('candidate.respond',item_id=item.id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button class="inline-link mr-4" name="choice" value="Accepted">Accept offer</button>
+                        <button name="choice" value="Declined">Decline offer</button></form>{% endif %}
+                        </div>{% endfor %}
                         <p class="text-sm text-slate-600">{{ app.job.company }} · {{ app.job.location }}</p>
                         <div class="text-xs text-slate-400 mt-1">Applied {{ app.applied_at.strftime('%b %d, %Y') }}</div>
                     </div>
                 </div>
                 
-                <div class="flex items-center gap-3">
+                <div class="flex flex-wrap items-center gap-3">
                     <div class="text-center">
                         <div class="text-xs text-slate-500">Match</div>
                         {% set color = 'emerald' if app.match_score >= 80 else 'amber' if app.match_score >= 60 else 'red' %}
@@ -35,7 +57,14 @@
                     </div>
                     
                     {% set sc = 'emerald' if app.status == 'Hired' else 'red' if app.status == 'Rejected' else 'blue' if app.status == 'Interview' else 'amber' if app.status == 'Shortlisted' else 'slate' %}
-                    <span class="px-4 py-2 bg-{{ sc }}-50 text-{{ sc }}-700 text-sm font-semibold rounded-full">{{ app.status }}</span>
+                    <span class="pill {{ app.status }}">{{ app.status }}</span>
+                    {% if app.status == 'Pending' %}
+                    <form method="post" action="{{ url_for('candidate.withdraw_application', application_id=app.id) }}"
+                          data-confirm="Withdraw this application and delete its attached résumé?">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button class="text-sm font-semibold text-red-700 hover:underline">Withdraw</button>
+                    </form>
+                    {% endif %}
                 </div>
             </div>
         </div>
@@ -44,19 +73,19 @@
     
     {% if applications.pages > 1 %}
     <div class="flex items-center justify-center gap-2 mt-8">
-        {% if applications.has_prev %}<a href="?page={{ applications.prev_num }}" class="px-3 py-2 rounded-lg border border-slate-200 hover:bg-slate-50">←</a>{% endif %}
+        {% if applications.has_prev %}<a href="?status={{ status_filter|urlencode }}&amp;page={{ applications.prev_num }}" class="px-3 py-2 rounded-lg border border-slate-200 hover:bg-slate-50">←</a>{% endif %}
         <span class="px-4 py-2 text-sm">Page {{ applications.page }} of {{ applications.pages }}</span>
-        {% if applications.has_next %}<a href="?page={{ applications.next_num }}" class="px-3 py-2 rounded-lg border border-slate-200 hover:bg-slate-50">→</a>{% endif %}
+        {% if applications.has_next %}<a href="?status={{ status_filter|urlencode }}&amp;page={{ applications.next_num }}" class="px-3 py-2 rounded-lg border border-slate-200 hover:bg-slate-50">→</a>{% endif %}
     </div>
     {% endif %}
     
     {% else %}
     <div class="bg-white rounded-2xl border-2 border-dashed border-slate-200 p-16 text-center">
         <i data-lucide="inbox" class="w-16 h-16 mx-auto text-slate-300 mb-4"></i>
-        <h3 class="text-lg font-bold text-slate-700 mb-2">No applications yet</h3>
+        <h3 class="text-lg font-bold text-slate-700 mb-2">{{ 'No applications at this stage' if status_filter else 'No applications yet' }}</h3>
         <p class="text-slate-500 mb-6">Start applying to jobs to see them here</p>
-        <a href="{{ url_for('candidate.jobs') }}" class="inline-flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-primary-600 to-purple-600 text-white rounded-xl font-semibold">
-            <i data-lucide="search" class="w-4 h-4"></i> Browse Jobs
+        <a href="{{ url_for('candidate.jobs') }}" class="inline-flex items-center gap-2 px-5 py-2.5 bg-primary-600 text-white rounded-xl font-semibold">
+            <i data-lucide="search" class="w-4 h-4"></i> Find jobs
         </a>
     </div>
     {% endif %}

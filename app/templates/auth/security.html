@@ -1,0 +1,39 @@
+{% extends 'base.html' %}
+{% block title %}{{ title }} · AI Recruit Pro{% endblock %}
+{% block content %}
+<div class="security-page max-w-lg mx-auto py-10 px-6">
+{% include 'components/brand.html' %}
+<section class="surface mt-8 space-y-5">
+<i class="security-icon" data-lucide="shield-check"></i>
+<h1 class="text-2xl font-semibold">{{ title }}</h1>
+{% if mode == 'codes' %}
+<p>Keep these single-use codes in a password manager. They won’t appear again.</p>
+{% for code in codes %}<code class="block">{{ code }}</code>{% endfor %}
+<a class="action" href="/">Open workspace</a>
+{% else %}
+{% if qr %}
+<p>Scan with your authenticator app, then enter its six-digit code within five minutes.</p>
+<img width="240" height="240" class="mx-auto" src="data:image/svg+xml;base64,{{ qr }}" alt="Authenticator enrollment QR code">
+{% endif %}
+<form method="post" class="space-y-4">
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+{% if mode == 'recover' %}
+<label class="block">Email address<input type="email" name="email" class="control" required autocomplete="email"></label>
+{% elif mode != 'challenge' %}
+<label class="block">{{ 'New password (12 characters minimum)' if mode == 'reset' else 'Current password' }}
+<input type="password" name="password" class="control" autocomplete="{{ 'new-password' if mode=='reset' else 'current-password' }}" {% if mode=='reset' %}minlength="12"{% endif %} required></label>
+{% endif %}
+{% if mode == 'challenge' or (mode == 'security' and current_user.otp_secret) %}
+<label class="block">Authenticator code{{ '' if qr else ' or unused recovery code' }}
+<input name="code" class="control" required autocomplete="one-time-code" maxlength="20"></label>
+{% endif %}
+<button class="action wide">{{ ('Replace recovery codes' if current_user.otp_secret else 'Enable two-step sign-in') if mode=='security' else 'Send recovery link' if mode=='recover' else 'Continue' }}</button>
+</form>
+<a class="inline-link" href="/">Return to AI Recruit Pro</a>
+{% if mode == 'security' %}
+<h2 class="font-semibold">Recent account activity · UTC</h2>
+{% for event in events %}<div class="flex justify-between text-sm"><span>{{ event.action|replace('_',' ')|capitalize }}</span><time>{{ event.occurred.strftime('%d %b %H:%M') }}</time></div>{% endfor %}
+{% endif %}
+{% endif %}
+</section></div>
+{% endblock %}

@@ -11,10 +11,10 @@
     </a>
     
     <!-- Header -->
-    <div class="bg-white rounded-2xl border border-slate-200 p-8 mb-6" data-aos="fade-up">
+    <div class="bg-white rounded-2xl border border-slate-200 p-8 mb-6">
         <div class="flex flex-col md:flex-row md:items-start md:justify-between gap-4 mb-6">
             <div class="flex items-start gap-4">
-                <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-primary-500 to-purple-600 flex items-center justify-center text-white text-2xl font-bold flex-shrink-0">
+                <div class="w-16 h-16 rounded-2xl bg-primary-600 flex items-center justify-center text-white text-2xl font-bold flex-shrink-0">
                     {{ job.title[0].upper() }}
                 </div>
                 <div>
@@ -54,10 +54,10 @@
                     <i data-lucide="check-circle-2" class="w-5 h-5"></i> Already Applied
                 </span>
             {% elif job.is_expired %}
-                <span class="px-5 py-3 bg-red-50 text-red-700 rounded-xl font-semibold">Application Closed</span>
+                <span class="px-5 py-3 bg-red-50 text-red-700 rounded-xl font-semibold">Applications closed</span>
             {% else %}
                 <a href="{{ url_for('candidate.apply', job_id=job.id) }}" 
-                   class="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-r from-primary-600 to-purple-600 text-white rounded-xl font-semibold shadow-lg shadow-primary-500/30 hover:scale-105 transition">
+                   class="inline-flex items-center gap-2 px-6 py-3 bg-primary-600 text-white rounded-xl font-semibold shadow-lg   transition">
                     Apply Now <i data-lucide="arrow-right" class="w-4 h-4"></i>
                 </a>
             {% endif %}

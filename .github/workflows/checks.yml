@@ -1,0 +1,54 @@
+name: Portal checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: ci-only
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: node --check app/assets/pipeline.js
+      - run: npm run build
+      - run: git diff --exit-code -- app/assets
+      - run: pip install -r requirements.txt
+      - run: python -m unittest discover -s tests
+      - name: Check PostgreSQL schema
+        env:
+          FLASK_ENV: production
+          PUBLIC_ORIGIN: https://localhost
+          RECRUITER_EMAILS: recruiter@example.com
+          RESEND_API_KEY: offline-ci
+          MAIL_DEFAULT_SENDER: noreply@example.com
+          DATABASE_URL: postgresql://postgres:ci-only@localhost:5432/postgres
+        run: |
+          export SECRET_KEY="$(openssl rand -hex 32)"
+          export MONITOR_TOKEN="$(openssl rand -hex 32)"
+          export DATA_KEY="$(python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())')"
+          python -m flask --app run db upgrade
+          python -m flask --app run db check
+          python -m flask --app run purge-drafts
+      - run: docker build -t recruit:test .
+      - name: Verify container startup and pipeline assets
+        run: |
+          docker run -d --rm --name portal-check -p 127.0.0.1:7860:7860 -e FLASK_ENV=demo -e SECRET_KEY="$(openssl rand -hex 32)" recruit:test
+          trap 'docker stop portal-check' EXIT
+          curl -fsS --retry 12 --retry-delay 2 --retry-all-errors http://127.0.0.1:7860/readyz
+          docker exec portal-check test -s app/assets/pipeline.js

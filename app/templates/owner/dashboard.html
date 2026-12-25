@@ -1,215 +1,53 @@
-{% extends "base.html" %}
-
-{% block title %}Dashboard | AI Recruit Pro{% endblock %}
-
-{% block head_extra %}
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-{% endblock %}
-
+{% extends 'base.html' %}
+{% block title %}{{ g.access }} overview · AI Recruit Pro{% endblock %}
 {% block content %}
 {% include 'components/navbar.html' %}
-
-<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-    
-    <!-- Welcome Header -->
-    <div class="mb-8" data-aos="fade-down">
-        <h1 class="text-3xl font-display font-bold text-slate-900">
-            Welcome back, <span class="gradient-text">{{ current_user.name.split()[0] }}</span> 👋
-        </h1>
-        <p class="text-slate-600 mt-1">Here's what's happening with your hiring pipeline today.</p>
-    </div>
-    
-    <!-- Stats Grid -->
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
-        <div data-aos="fade-up" data-aos-delay="0" class="bg-white rounded-2xl p-6 border border-slate-200 hover:shadow-lg transition">
-            <div class="flex items-center justify-between mb-3">
-                <div class="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
-                    <i data-lucide="briefcase" class="w-5 h-5 text-blue-600"></i>
-                </div>
-                <span class="text-xs font-semibold text-emerald-600 bg-emerald-50 px-2 py-1 rounded">{{ active_jobs }} active</span>
-            </div>
-            <div class="text-3xl font-bold text-slate-900">{{ total_jobs }}</div>
-            <div class="text-sm text-slate-500 mt-1">Total Jobs Posted</div>
-        </div>
-        
-        <div data-aos="fade-up" data-aos-delay="100" class="bg-white rounded-2xl p-6 border border-slate-200 hover:shadow-lg transition">
-            <div class="flex items-center justify-between mb-3">
-                <div class="w-10 h-10 bg-purple-100 rounded-lg flex items-center justify-center">
-                    <i data-lucide="users" class="w-5 h-5 text-purple-600"></i>
-                </div>
-                <span class="text-xs font-semibold text-amber-600 bg-amber-50 px-2 py-1 rounded">{{ pending_count }} new</span>
-            </div>
-            <div class="text-3xl font-bold text-slate-900">{{ total_applications }}</div>
-            <div class="text-sm text-slate-500 mt-1">Total Applications</div>
-        </div>
-        
-        <div data-aos="fade-up" data-aos-delay="200" class="bg-white rounded-2xl p-6 border border-slate-200 hover:shadow-lg transition">
-            <div class="flex items-center justify-between mb-3">
-                <div class="w-10 h-10 bg-amber-100 rounded-lg flex items-center justify-center">
-                    <i data-lucide="star" class="w-5 h-5 text-amber-600"></i>
-                </div>
-            </div>
-            <div class="text-3xl font-bold text-slate-900">{{ shortlisted_count }}</div>
-            <div class="text-sm text-slate-500 mt-1">Shortlisted</div>
-        </div>
-        
-        <div data-aos="fade-up" data-aos-delay="300" class="bg-white rounded-2xl p-6 border border-slate-200 hover:shadow-lg transition">
-            <div class="flex items-center justify-between mb-3">
-                <div class="w-10 h-10 bg-emerald-100 rounded-lg flex items-center justify-center">
-                    <i data-lucide="check-circle-2" class="w-5 h-5 text-emerald-600"></i>
-                </div>
-            </div>
-            <div class="text-3xl font-bold text-slate-900">{{ hired_count }}</div>
-            <div class="text-sm text-slate-500 mt-1">Hired</div>
-        </div>
-    </div>
-    
-    <!-- Main Grid -->
-    <div class="grid lg:grid-cols-3 gap-6">
-        
-        <!-- Chart -->
-        <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-6" data-aos="fade-up">
-            <div class="flex items-center justify-between mb-6">
-                <div>
-                    <h2 class="text-lg font-bold text-slate-900">Applications Trend</h2>
-                    <p class="text-sm text-slate-500">Last 7 days</p>
-                </div>
-                <div class="flex items-center gap-2 text-sm">
-                    <span class="w-3 h-3 bg-primary-500 rounded-full"></span>
-                    <span class="text-slate-600">Applications</span>
-                </div>
-            </div>
-            <canvas id="appsChart" height="100"></canvas>
-        </div>
-        
-        <!-- Quick Actions -->
-        <div class="bg-gradient-to-br from-primary-600 to-purple-700 rounded-2xl p-6 text-white relative overflow-hidden" data-aos="fade-up" data-aos-delay="100">
-            <div class="absolute -top-4 -right-4 w-32 h-32 bg-white/10 rounded-full"></div>
-            <div class="absolute -bottom-8 -left-8 w-40 h-40 bg-white/10 rounded-full"></div>
-            
-            <div class="relative">
-                <i data-lucide="rocket" class="w-8 h-8 mb-3"></i>
-                <h3 class="text-xl font-bold mb-2">Ready to hire?</h3>
-                <p class="text-sm text-white/80 mb-6">Post a new job and let AI find your perfect candidate.</p>
-                <a href="{{ url_for('owner.post_job') }}" class="inline-flex items-center gap-2 px-4 py-2.5 bg-white text-primary-700 rounded-lg font-semibold text-sm hover:scale-105 transition">
-                    <i data-lucide="plus" class="w-4 h-4"></i>
-                    Post New Job
-                </a>
-            </div>
-        </div>
-    </div>
-    
-    <!-- Top Candidates & Recent -->
-    <div class="grid lg:grid-cols-2 gap-6 mt-6">
-        
-        <!-- Top Candidates -->
-        <div class="bg-white rounded-2xl border border-slate-200 p-6" data-aos="fade-up">
-            <div class="flex items-center justify-between mb-5">
-                <div class="flex items-center gap-2">
-                    <i data-lucide="trophy" class="w-5 h-5 text-amber-500"></i>
-                    <h2 class="text-lg font-bold text-slate-900">Top Candidates</h2>
-                </div>
-                <a href="{{ url_for('owner.candidates') }}" class="text-sm text-primary-600 hover:text-primary-700 font-medium">View all →</a>
-            </div>
-            
-            {% if top_candidates %}
-                <div class="space-y-3">
-                {% for app in top_candidates %}
-                    <a href="{{ url_for('owner.candidate_detail', app_id=app.id) }}" 
-                       class="flex items-center gap-3 p-3 rounded-xl hover:bg-slate-50 transition">
-                        <div class="w-10 h-10 rounded-full bg-gradient-to-br from-primary-500 to-purple-600 flex items-center justify-center text-white font-bold flex-shrink-0">
-                            {{ app.full_name[0].upper() if app.full_name else '?' }}
-                        </div>
-                        <div class="flex-1 min-w-0">
-                            <div class="font-semibold text-slate-900 truncate">{{ app.full_name }}</div>
-                            <div class="text-xs text-slate-500 truncate">{{ app.job.title }}</div>
-                        </div>
-                        <div class="flex-shrink-0">
-                            {% set color = 'emerald' if app.match_score >= 80 else 'amber' if app.match_score >= 60 else 'red' %}
-                            <div class="px-3 py-1 bg-{{ color }}-50 text-{{ color }}-700 rounded-full text-sm font-bold">
-                                {{ app.match_score|round|int }}%
-                            </div>
-                        </div>
-                    </a>
-                {% endfor %}
-                </div>
-            {% else %}
-                <div class="text-center py-8 text-slate-400">
-                    <i data-lucide="users" class="w-12 h-12 mx-auto mb-2 opacity-50"></i>
-                    <p class="text-sm">No candidates yet</p>
-                </div>
-            {% endif %}
-        </div>
-        
-        <!-- Recent Applications -->
-        <div class="bg-white rounded-2xl border border-slate-200 p-6" data-aos="fade-up" data-aos-delay="100">
-            <div class="flex items-center justify-between mb-5">
-                <div class="flex items-center gap-2">
-                    <i data-lucide="clock" class="w-5 h-5 text-blue-500"></i>
-                    <h2 class="text-lg font-bold text-slate-900">Recent Activity</h2>
-                </div>
-                <a href="{{ url_for('owner.candidates') }}" class="text-sm text-primary-600 hover:text-primary-700 font-medium">View all →</a>
-            </div>
-            
-            {% if recent_applications %}
-                <div class="space-y-3">
-                {% for app in recent_applications %}
-                    <a href="{{ url_for('owner.candidate_detail', app_id=app.id) }}" 
-                       class="flex items-start gap-3 p-3 rounded-xl hover:bg-slate-50 transition">
-                        <div class="w-8 h-8 rounded-lg bg-blue-100 flex items-center justify-center flex-shrink-0">
-                            <i data-lucide="file-text" class="w-4 h-4 text-blue-600"></i>
-                        </div>
-                        <div class="flex-1 min-w-0">
-                            <div class="text-sm">
-                                <span class="font-semibold">{{ app.full_name }}</span>
-                                <span class="text-slate-500">applied for</span>
-                                <span class="font-semibold">{{ app.job.title }}</span>
-                            </div>
-                            <div class="text-xs text-slate-400 mt-0.5">{{ app.applied_at.strftime('%b %d, %Y at %I:%M %p') }}</div>
-                        </div>
-                    </a>
-                {% endfor %}
-                </div>
-            {% else %}
-                <div class="text-center py-8 text-slate-400">
-                    <i data-lucide="inbox" class="w-12 h-12 mx-auto mb-2 opacity-50"></i>
-                    <p class="text-sm">No recent activity</p>
-                </div>
-            {% endif %}
-        </div>
-    </div>
+<div class="desk overview">
+{% set headline={'Admin':'Hiring overview','Recruiter':'Recruiting overview','Hiring Manager':'Hiring decisions','Viewer':'Pipeline overview'}[g.access] %}
+<header class="pagehead">
+<div><h1>{{ headline }}</h1><p>{{ pending_count }} application{{ 's' if pending_count != 1 }} awaiting review · {{ active_jobs }} active role{{ 's' if active_jobs != 1 }}.</p></div>
+{% if can('jobs') %}<a href="{{ url_for('owner.post_job') }}" class="action"><i data-lucide="plus"></i> Post a job</a>{% elif can('approve') %}<a class="action" href="/owner/insights"><i data-lucide="calendar-days"></i> Interview agenda</a>{% else %}<a class="linebtn" href="/owner/pipeline/report.csv"><i data-lucide="download"></i> Export report</a>{% endif %}
+</header>
+<div class="metrics">
+{% for title,count,icon,link in [('Active jobs',active_jobs,'briefcase-business','/owner/jobs?status=active'),('Applications',total_applications,'files','/owner/candidates'),('Interviews',counts.get('Interview',0),'calendar-days','/owner/candidates?status=Interview'),('Hired',hired_count,'user-check','/owner/candidates?status=Hired')] %}
+<a href="{{ link }}"><i data-lucide="{{ icon }}"></i>{{ title }}<strong>{{ count }}</strong></a>
+{% endfor %}
 </div>
-{% endblock %}
-
-
-{% block scripts %}
-<script>
-    const ctx = document.getElementById('appsChart');
-    if (ctx) {
-        new Chart(ctx, {
-            type: 'line',
-            data: {
-                labels: {{ chart_data['labels']|tojson }},
-                datasets: [{
-                    label: 'Applications',
-                    data: {{ chart_data['values']|tojson }},
-                    borderColor: '#6366F1',
-                    backgroundColor: 'rgba(99, 102, 241, 0.1)',
-                    fill: true,
-                    tension: 0.4,
-                    pointBackgroundColor: '#6366F1',
-                    pointRadius: 5,
-                    pointHoverRadius: 7,
-                }]
-            },
-            options: {
-                responsive: true,
-                plugins: { legend: { display: false } },
-                scales: {
-                    y: { beginAtZero: true, ticks: { stepSize: 1 } }
-                }
-            }
-        });
-    }
-</script>
+{% if queue %}
+<section class="surface">
+<div class="paneltop"><h2>{{ 'Offers awaiting approval' if can('approve') else 'Follow-ups due' }}</h2></div>
+{% for id,name,role in queue %}<a class="person" href="{{ url_for('owner.candidate_detail',app_id=id) }}"><span class="avatar">{{ (name or '?')[:1] }}</span><strong>{{ name }}</strong><small>{{ role }}</small><i class="ml-auto w-4" data-lucide="arrow-up-right"></i></a>{% endfor %}</section>
+{% endif %}
+<div class="panels">
+<section class="surface">
+<div class="paneltop"><h2>Applications received</h2><small>Last 7 days · UTC</small></div>
+<div class="chart-sum"><strong>{{ chart|sum(attribute=1) }}</strong> new applications</div>
+<div class="bars">
+{% for label,value in chart %}
+<div><b>{{ value }}</b><div style="height:{{ 112 * value / peak + 1 }}px"></div><small>{{ label }}</small></div>
+{% endfor %}
+</div>
+</section>
+<section class="surface">
+<div class="paneltop"><h2>Hiring pipeline</h2><a class="inline-link" href="/owner/pipeline">Open board →</a></div>
+{% for stage in stages %}
+<a class="stage" href="{{ url_for('owner.candidates',status=stage) }}"><span class="dot {{ stage }}"></span>{{ stage }}<span class="meter"><span style="width:{{ 100*counts.get(stage,0)/(total_applications or 1) }}%"></span></span><b>{{ counts.get(stage,0) }}</b><i data-lucide="chevron-right"></i></a>
+{% endfor %}
+</section>
+</div>
+<section class="surface">
+<div class="paneltop"><h2>Recent applications</h2><a class="inline-link" href="/owner/candidates?sort=date">View all <i data-lucide="arrow-right"></i></a></div>
+{% for row in recent_applications %}
+<a class="person record" href="{{ url_for('owner.candidate_detail',app_id=row.id) }}">
+<span class="avatar">{{ (row.full_name or '?')[:1]|upper }}</span>
+<div><strong>{{ row.full_name }}</strong><small>{{ row.job.title }}</small></div>
+<span class="record-match">{{ (row.match_score or 0)|round|int }}% match</span><span class="pill {{ row.status }}">{{ row.status }}</span><small>{{ row.applied_at.strftime('%d %b') }}</small>
+</a>
+{% else %}
+<div class="blank"><i data-lucide="inbox"></i><h3>No applications yet</h3>
+<p>{{ 'New submissions will appear here as candidates apply.' if active_jobs else 'Post an opening so candidates can apply.' }}</p>
+{% if can('jobs') %}<a class="inline-link" href="{{ url_for('owner.jobs' if active_jobs else 'owner.post_job') }}">{{ 'Manage jobs' if active_jobs else 'Create a job posting' }} →</a>{% endif %}</div>
+{% endfor %}
+</section>
+</div>
 {% endblock %}

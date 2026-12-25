@@ -1,200 +1,102 @@
-"""
-ChromaDB vector store wrapper.
-Handles indexing and semantic search for resumes.
-"""
-import chromadb
-from chromadb.config import Settings
+"""Owner-scoped retrieval for small installations. SQL is the source of truth."""
+import math
+import re
+from heapq import nlargest
 from flask import current_app
-from loguru import logger
+from sqlalchemy.orm import undefer, joinedload
+from app.models import Application, Job
+from app.extensions import db
 from app.services.embeddings import EmbeddingService
 
 
+def normalize(values):
+    norm = math.hypot(*values)
+    return [x / norm for x in values] if norm else []
+
+
 class VectorStore:
-    """ChromaDB wrapper for resume vector storage."""
-    
-    _client = None
-    _collection = None
-    COLLECTION_NAME = 'resumes'
-    
-    @classmethod
-    def get_client(cls):
-        """Get or create ChromaDB persistent client."""
-        if cls._client is None:
-            persist_dir = current_app.config['CHROMA_PERSIST_DIR']
-            cls._client = chromadb.PersistentClient(
-                path=persist_dir,
-                settings=Settings(anonymized_telemetry=False, allow_reset=True)
-            )
-            logger.info(f'✅ ChromaDB client initialized at: {persist_dir}')
-        return cls._client
-    
-    @classmethod
-    def get_collection(cls):
-        """Get or create the resumes collection."""
-        if cls._collection is None:
-            client = cls.get_client()
-            cls._collection = client.get_or_create_collection(
-                name=cls.COLLECTION_NAME,
-                metadata={'description': 'Candidate resume embeddings'}
-            )
-            logger.info(f'✅ ChromaDB collection ready: {cls.COLLECTION_NAME} ({cls._collection.count()} docs)')
-        return cls._collection
-    
+    @staticmethod
+    def _rows(owner_id):
+        return Application.query.join(Job).filter(Job.posted_by_id == owner_id)
+
     @classmethod
     def index_application(cls, application):
-        """
-        Index a candidate application into ChromaDB.
-        
-        Args:
-            application: Application model instance
-        """
-        try:
-            collection = cls.get_collection()
-            
-            # Build searchable document text
-            doc_text = cls._build_document_text(application)
-            
-            # Generate embedding
-            embedding = EmbeddingService.encode(doc_text)
-            if not embedding:
-                logger.error(f'Failed to embed application {application.id}')
-                return False
-            
-            # Metadata - all values must be str, int, float, or bool (no None)
-            metadata = {
-                'application_id': int(application.id),
-                'user_id': int(application.user_id),
-                'job_id': int(application.job_id),
-                'owner_id': int(application.job.posted_by_id),
-                'candidate_name': str(application.full_name or 'Unknown'),
-                'candidate_email': str(application.email or ''),
-                'job_title': str(application.job.title or ''),
-                'skills': str(application.skills or ''),
-                'experience_years': float(application.experience_years or 0),
-                'match_score': float(application.match_score or 0),
-                'status': str(application.status or 'Pending'),
-                'applied_at': application.applied_at.isoformat() if application.applied_at else '',
-            }
-            
-            # Use application ID as unique doc ID
-            doc_id = f'app_{application.id}'
-            
-            # Upsert (insert or update)
-            collection.upsert(
-                ids=[doc_id],
-                embeddings=[embedding],
-                documents=[doc_text],
-                metadatas=[metadata]
-            )
-            
-            # Mark as indexed
+        if not current_app.config['SEMANTIC_SEARCH']:
+            return False
+        vector = normalize(EmbeddingService.encode(cls._build_document_text(application)))
+        if vector:
+            application.embedding = vector
             application.is_indexed = True
-            
-            logger.info(f'✅ Indexed application {application.id} ({application.full_name})')
-            return True
-        
-        except Exception as e:
-            logger.error(f'Failed to index application {application.id}: {e}')
-            return False
-    
-    @classmethod
-    def search(cls, query, owner_id, top_k=5, filters=None):
-        """
-        Semantic search over indexed applications.
-        
-        Args:
-            query: search query string
-            owner_id: restrict results to this owner's candidates
-            top_k: number of results
-            filters: additional metadata filters (dict)
-        
-        Returns:
-            List of dicts with metadata and similarity scores
-        """
-        try:
-            collection = cls.get_collection()
-            
-            # Generate query embedding
-            query_embedding = EmbeddingService.encode(query)
-            if not query_embedding:
-                return []
-            
-            # Build where clause (owner_id is mandatory for data isolation)
-            where_clause = {'owner_id': int(owner_id)}
-            if filters:
-                # Combine with AND logic
-                conditions = [where_clause] + [{k: v} for k, v in filters.items()]
-                where_clause = {'$and': conditions} if len(conditions) > 1 else where_clause
-            
-            results = collection.query(
-                query_embeddings=[query_embedding],
-                n_results=top_k,
-                where=where_clause,
-            )
-            
-            # Format results
-            formatted = []
-            if results['ids'] and results['ids'][0]:
-                for i, doc_id in enumerate(results['ids'][0]):
-                    formatted.append({
-                        'id': doc_id,
-                        'document': results['documents'][0][i],
-                        'metadata': results['metadatas'][0][i],
-                        'distance': results['distances'][0][i] if results.get('distances') else None,
-                        'similarity': 1 - results['distances'][0][i] if results.get('distances') else None,
-                    })
-            
-            logger.info(f'🔍 Search "{query[:50]}" → {len(formatted)} results')
-            return formatted
-        
-        except Exception as e:
-            logger.error(f'Search failed: {e}')
-            return []
-    
-    @classmethod
-    def delete_application(cls, application_id):
-        """Remove an application from the index."""
-        try:
-            collection = cls.get_collection()
-            collection.delete(ids=[f'app_{application_id}'])
-            logger.info(f'Deleted application {application_id} from index')
-            return True
-        except Exception as e:
-            logger.error(f'Failed to delete from index: {e}')
-            return False
-    
+        return bool(vector)
+
     @classmethod
     def get_owner_stats(cls, owner_id):
-        """Get count of indexed candidates for an owner."""
-        try:
-            collection = cls.get_collection()
-            results = collection.get(where={'owner_id': int(owner_id)})
-            return len(results['ids']) if results.get('ids') else 0
-        except Exception as e:
-            logger.error(f'Stats failed: {e}')
-            return 0
-    
+        return cls._rows(owner_id).count()
+
     @classmethod
-    def reindex_all(cls, owner_id=None):
-        """Reindex all applications (useful after bug fixes)."""
-        from app.models.application import Application
-        from app.models.job import Job
-        from app.extensions import db
-        
-        query = Application.query.join(Job)
-        if owner_id:
-            query = query.filter(Job.posted_by_id == owner_id)
-        
-        applications = query.all()
-        success = 0
-        for app in applications:
-            if cls.index_application(app):
-                success += 1
-        
+    def reindex_all(cls, owner_id):
+        if not current_app.config['SEMANTIC_SEARCH']:
+            return 0
+        count = 0
+        for row in cls._rows(owner_id).yield_per(32):
+            count += int(cls.index_application(row))
+            if count and count % 32 == 0:
+                db.session.flush()
         db.session.commit()
-        logger.info(f'Reindexed {success}/{len(applications)} applications')
-        return success
-    
+        return count
+
+    @classmethod
+    def search(cls, query, owner_id, top_k=5):
+        terms = set(re.findall(r'[\w+#]+', query.casefold()))
+        vector = []
+        if current_app.config['SEMANTIC_SEARCH']:
+            try:
+                vector = normalize(EmbeddingService.encode(query))
+            except Exception:
+                current_app.logger.warning('Using keyword search')
+        rows = cls._rows(owner_id)
+        if db.engine.dialect.name == 'postgresql':
+            from sqlalchemy import text
+            import json
+            # Restrict both candidate sets before ranking, including when the
+            # same recruiter belongs to several organizations.
+            base = ' FROM applications a JOIN jobs j ON j.id=a.job_id WHERE j.posted_by_id=:owner '
+            params = dict(owner=owner_id, q=query, take=max(50, top_k*10))
+            doc = "to_tsvector('simple', concat_ws(' ',a.full_name,j.title,a.skills,a.education,a.ai_summary,left(a.resume_text,2000)))"
+            params['q'] = ' OR '.join(sorted(terms)[:60])
+            ts = "websearch_to_tsquery('simple', :q)"
+            ids = set(db.session.execute(text('SELECT a.id' + base +
+                f'AND {doc} @@ {ts} ORDER BY ts_rank({doc},{ts}) DESC, a.id LIMIT :take'), params).scalars())
+            if vector and len(vector)==384 and db.session.scalar(text(
+                    "SELECT EXISTS (SELECT FROM pg_extension WHERE extname='vector')")):
+                params['v'] = json.dumps(vector)
+                ids.update(db.session.execute(text('SELECT a.id' + base +
+                    "AND a.embedding IS NOT NULL AND a.embedding::text <> 'null' "
+                    "ORDER BY a.embedding::text::vector(384) <=> CAST(:v AS vector) LIMIT :take"), params).scalars())
+            elif vector:
+                ids = None
+            if ids is not None:
+                rows = rows.filter(Application.id.in_(ids))
+        rows = rows.options(undefer(Application.embedding),
+                                           joinedload(Application.job)).yield_per(64)
+
+        def matches():
+            for row in rows:
+                document = cls._build_document_text(row)
+                words = set(re.findall(r'[\w+#]+', document.casefold()))
+                score = len(terms & words) / max(1, len(terms))
+                if vector and row.embedding and len(row.embedding) == len(vector):
+                    cosine = max(0, min(1, sum(a*b for a, b in zip(vector, row.embedding))))
+                    score = cosine + 0.4 * score * (1 - cosine)
+                if score > 0:
+                    yield dict(document=document, similarity=score, metadata=dict(
+                        application_id=row.id, candidate_name=row.full_name,
+                        ai_allowed=row.ai_consent_at is not None,
+                        candidate_email=row.email, job_title=row.job.title,
+                        match_score=row.match_score or 0, status=row.status,
+                        experience_years=row.experience_years, skills=row.skills))
+        return nlargest(top_k, matches(), key=lambda hit: hit['similarity'])
+
     @staticmethod
     def _build_document_text(application):
         """Build searchable text representation of an application."""

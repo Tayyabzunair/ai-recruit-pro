@@ -15,9 +15,9 @@ def send_async_email(app, msg):
     with app.app_context():
         try:
             mail.send(msg)
-            logger.info(f'✅ Email sent to {msg.recipients}')
+            logger.info('Email sent')
         except Exception as e:
-            logger.error(f'❌ Email failed: {e}')
+            logger.error(f'❌ Email failed: {type(e).__name__}')
 
 
 def send_email(subject, recipients, html_body, text_body=None):
@@ -33,6 +33,13 @@ def send_email(subject, recipients, html_body, text_body=None):
     if isinstance(recipients, str):
         recipients = [recipients]
     
+    if current_app.config['WORKER_ENABLED']:
+        from app.worker import enqueue
+        enqueue('email', **{'from': current_app.config['MAIL_DEFAULT_SENDER'],
+                            'to': recipients, 'subject': subject.replace('\r',' ').replace('\n',' '),
+                            'html': html_body})
+        return True
+
     # Check if mail is configured
     if not current_app.config.get('MAIL_USERNAME'):
         logger.warning('⚠️ MAIL not configured, skipping email')
@@ -53,7 +60,7 @@ def send_email(subject, recipients, html_body, text_body=None):
         return True
     
     except Exception as e:
-        logger.error(f'Email setup failed: {e}')
+        logger.error(f'Email setup failed: {type(e).__name__}')
         return False
 
 
@@ -63,9 +70,11 @@ def _safe_url(endpoint, **kwargs):
     (e.g. when called outside a request context).
     """
     try:
+        if current_app.config['RELEASE']:
+            return current_app.config['PUBLIC_ORIGIN'] + url_for(endpoint, **kwargs)
         return url_for(endpoint, _external=True, **kwargs)
     except Exception as e:
-        logger.warning(f'URL building failed for {endpoint}: {e}')
+        logger.warning(f'URL building failed for {endpoint}: {type(e).__name__}')
         return '#'
 
 
@@ -90,7 +99,9 @@ class EmailService:
                 html_body=html
             )
         except Exception as e:
-            logger.error(f'send_welcome failed: {e}')
+            if current_app.config['WORKER_ENABLED']:
+                raise
+            logger.error(f'send_welcome failed: {type(e).__name__}')
     
     @staticmethod
     def send_application_received(application):
@@ -114,7 +125,9 @@ class EmailService:
                 html_body=html
             )
         except Exception as e:
-            logger.error(f'send_application_received failed: {e}')
+            if current_app.config['WORKER_ENABLED']:
+                raise
+            logger.error(f'send_application_received failed: {type(e).__name__}')
     
     @staticmethod
     def send_application_confirmation(application):
@@ -131,11 +144,13 @@ class EmailService:
             )
             send_email(
                 subject=f'✅ Application Received - {application.job.title}',
-                recipients=application.email,
+                recipients=application.candidate.email,
                 html_body=html
             )
         except Exception as e:
-            logger.error(f'send_application_confirmation failed: {e}')
+            if current_app.config['WORKER_ENABLED']:
+                raise
+            logger.error(f'send_application_confirmation failed: {type(e).__name__}')
     
     @staticmethod
     def send_status_update(application, old_status, new_status):
@@ -169,8 +184,10 @@ class EmailService:
             )
             send_email(
                 subject=f'📬 Application Update: {application.job.title}',
-                recipients=application.email,
+                recipients=application.candidate.email,
                 html_body=html
             )
         except Exception as e:
-            logger.error(f'send_status_update failed: {e}')
+            if current_app.config['WORKER_ENABLED']:
+                raise
+            logger.error(f'send_status_update failed: {type(e).__name__}')

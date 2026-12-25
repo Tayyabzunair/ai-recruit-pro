@@ -1,0 +1,29 @@
+{% macro fields(id='') %}
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="id" value="{{ id }}">
+{% endmacro %}
+{% set path=url_for('owner.activity',app_id=application.id) %}
+{% set writable=can('hire') and application.status not in ['Rejected','Hired'] %}
+<section class="surface space-y-4">
+<h2 class="font-bold">Interviews & offers</h2>
+{% if writable %}
+{% for kind in ['Interview','Offer'] %}
+<details><summary class="inline-link cursor-pointer">{{ 'Schedule interview' if kind=='Interview' else 'Draft offer' }}</summary>
+<form class="space-y-3 mt-3" method="post" action="{{ path }}">{{ fields() }}
+{% if kind=='Interview' %}<label>Start time in UTC · 30 minutes<input class="control" type="datetime-local" name="starts" required></label>{% endif %}
+<textarea class="control" name="details" required maxlength="2000" placeholder="{{ 'Meeting details for the candidate' if kind=='Interview' else 'Offer terms for approval' }}"></textarea>
+<button class="bg-primary-600 rounded-xl px-4 py-2 text-white" name="action" value="{{ kind }}">{{ 'Schedule and show to candidate' if kind=='Interview' else 'Save for approval' }}</button></form></details>
+{% endfor %}{% endif %}
+{% for item in application.activities %}
+<div class="border-t py-3 space-y-2"><strong>{{ item.kind }} · {{ item.state }}</strong>
+{% if item.starts %}{{ item.starts.strftime('%d %b %Y %H:%M UTC') }}{% endif %}
+<p class="whitespace-pre-wrap">{{ item.details }}</p>
+{% if item.scores %}{% for label,score in item.scores.items() %}<span class="mr-3">{{ label }} {{ score }}/5</span>{% endfor %}<p>{{ item.feedback }}</p>{% endif %}
+{% if writable %}
+<form method="post" action="{{ path }}">{{ fields(item.id) }}
+{% if item.state=='Draft' and can('approve') %}<button class="inline-link mr-4" name="action" value="publish">Approve and publish</button>{% endif %}
+{% if item.state in ['Scheduled','Draft'] or (item.state=='Published' and can('approve')) %}<button name="action" value="cancel">Cancel {{ item.kind|lower }}</button>{% endif %}</form>
+{% if item.state=='Scheduled' %}<details><summary class="inline-link">Scorecard · available after start</summary>
+<form method="post" class="space-y-3" action="{{ path }}">{{ fields(item.id) }}
+{% for label in ['Skills','Communication','Problem solving'] %}<label>{{ label }}<input class="control" type="number" min="1" max="5" name="{{ label }}" required></label>{% endfor %}
+<textarea class="control" name="details" required maxlength="2000" placeholder="Private evidence and feedback"></textarea><button class="inline-link" name="action" value="score">Complete interview</button></form></details>{% endif %}
+{% endif %}</div>{% endfor %}</section>

@@ -7,21 +7,27 @@ from wtforms.validators import DataRequired, Email, Length, EqualTo, ValidationE
 from app.models.user import User
 
 
-class LoginForm(FlaskForm):
+class PasswordForm(FlaskForm):
+    def validate_password(self, field):
+        if len(field.data.encode('utf-8')) > 72:
+            raise ValidationError('Password must fit in 72 UTF-8 bytes.')
+
+
+class LoginForm(PasswordForm):
     email = StringField('Email', validators=[
-        DataRequired(), Email(message='Invalid email address')
+        DataRequired(), Length(max=120), Email(message='Invalid email address')
     ])
     password = PasswordField('Password', validators=[DataRequired()])
     remember_me = BooleanField('Remember me')
     submit = SubmitField('Sign In')
 
 
-class SignupForm(FlaskForm):
+class SignupForm(PasswordForm):
     name = StringField('Full Name', validators=[
         DataRequired(), Length(min=2, max=100)
     ])
     email = StringField('Email', validators=[
-        DataRequired(), Email(message='Invalid email address')
+        DataRequired(), Length(max=120), Email(message='Invalid email address')
     ])
     password = PasswordField('Password', validators=[
         DataRequired(),

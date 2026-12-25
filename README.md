@@ -1,135 +1,48 @@
-# 🚀 AI Recruit Pro
+---
+title: AI Recruit Pro
+emoji: 💼
+colorFrom: indigo
+colorTo: blue
+sdk: docker
+app_port: 7860
+license: mit
+---
 
-> **An intelligent job portal powered by RAG (Retrieval-Augmented Generation), semantic search, and Gemini AI** — built to make hiring smarter, faster, and data-driven.
+# AI Recruit Pro
 
-![Python](https://img.shields.io/badge/Python-3.11-blue) ![Flask](https://img.shields.io/badge/Flask-3.0-green) ![Gemini](https://img.shields.io/badge/Gemini-2.5-purple) ![ChromaDB](https://img.shields.io/badge/ChromaDB-Vector%20Store-orange)
+Recruiters post jobs, review applications, add private notes and track hiring stages. Candidates search open positions, upload a text PDF, correct the extracted fields, submit and track or withdraw pending applications.
 
-## ✨ Features
+See [architecture and release notes](ARCHITECTURE.md) and [deployment guide](DEPLOY.md). This build is intended for private staging with synthetic data until the production checklist has been completed.
 
-- 🤖 **RAG-Powered Chatbot** — Recruiters can query their candidate pool in plain English (or Roman Urdu!) and get instant insights from Gemini-powered AI
-- 📄 **AI Resume Parser** — PyMuPDF + Gemini automatically extracts skills, experience, education, and contact info from PDFs
-- 🎯 **Smart Match Scoring** — Custom skill-matching algorithm with synonym expansion and partial matching
-- 🔍 **Semantic Search** — ChromaDB + sentence-transformers for context-aware candidate ranking
-- 📊 **Real-Time Analytics** — Beautiful charts for hiring pipeline insights
-- 📧 **Automated Email Notifications** — Welcome, application confirmations, and status updates
-- 🌙 **Dark Mode** — Premium UI with smooth transitions
-- 🔐 **Multi-Tenant Isolation** — Each recruiter sees only their own candidates (ChromaDB owner_id filtering)
+## Hiring pipeline
 
-## 🛠️ Tech Stack
+Open **Pipeline** in the recruiter workspace. Select a card with a click or Enter, or drag it to a stage and confirm. Saved stage changes are visible to candidates and can trigger status email when configured. Follow-up dates and next actions stay private. Use **Due today** and **Overdue** to review them in UTC. Closing an application clears its follow-up.
 
-| Layer | Technology |
-|-------|------------|
-| Backend | Flask 3.0, SQLAlchemy 2.0, Flask-Login, Flask-WTF |
-| AI/ML | Google Gemini 2.5 Flash, sentence-transformers (all-MiniLM-L6-v2) |
-| Vector DB | ChromaDB (persistent) |
-| Frontend | Tailwind CSS, Alpine.js, GSAP, AOS |
-| Database | SQLite (dev), PostgreSQL (prod-ready) |
-| PDF | PyMuPDF |
-| Email | Flask-Mail with async sending |
+Filter by job, name or skill and export counts by job and stage. The report omits candidate details and notes. Profiles show recorded stage changes. Older applications without a known stage date show time since applying and are excluded from the seven-day stage filter until their next move. If another tab saves first, refresh before retrying.
 
-## 🏗️ Architecture
+## Local development
 
-```
-User Query → Embedding (MiniLM) → ChromaDB Search (filtered by owner_id)
-          → Context Builder → Gemini 2.5 → Markdown Response → UI
-```
-
-## 🚀 Quick Start
-
-### Prerequisites
-- Python 3.11 (required — newer versions may have ML lib issues)
-- Gemini API key ([get one free here](https://aistudio.google.com/app/apikey))
-
-### Setup
+Use Python 3.12. Run the following from the repository root.
 
 ```bash
-# 1. Clone the repo
-git clone https://github.com/Tayyabzunair/ai-recruit-pro.git
-cd ai-recruit-pro
-
-# 2. Create virtual environment
-python -m venv venv
-# Windows
-venv\Scripts\activate
-# Linux/Mac
-source venv/bin/activate
-
-# 3. Install dependencies
+python3.12 -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
-
-# 4. Configure environment
-cp .env.example .env
-# Edit .env and add your GENAI_API_KEY and mail credentials
-
-# 5. Initialize database
-flask --app run db init
-flask --app run db migrate -m "initial"
-flask --app run db upgrade
-
-# 6. Run!
+python -m flask --app run db upgrade
+python -m unittest discover -s tests
 python run.py
 ```
 
-Open `http://localhost:5000` and sign up as either a Recruiter or Candidate.
+Open http://127.0.0.1:5000. Register a recruiter and post a job. Sign out, register a candidate and apply using a synthetic PDF. Return as the recruiter to review the candidate and change the status.
 
+Copy .env.example to .env for optional settings. With no API key the assistant answers statistics, job listings and keyword searches from SQL. Candidates can skip Gemini and fill in their details manually. Set GENAI_API_KEY and GEMINI_MODEL for extraction and generated replies. Install requirements-semantic.txt and set SEMANTIC_SEARCH=1 for local MiniLM retrieval. Reindex existing applications from the assistant after enabling it.
 
-## 🧠 How the RAG Pipeline Works
+## Maintainer
 
-1. **Indexing:** When a candidate applies, their resume text + metadata is embedded with `all-MiniLM-L6-v2` and stored in ChromaDB with `owner_id` tag
-2. **Query Classification:** Incoming queries are routed — stats queries hit SQL directly, candidate queries go through semantic search
-3. **Retrieval:** Top-5 most relevant candidates retrieved with cosine similarity (filtered by `owner_id` for tenant isolation)
-4. **Generation:** Context + query → Gemini 2.5 Flash → markdown-formatted answer with source pills
+[Muhammad Tayyab Zunair](https://github.com/Tayyabzunair) · [MIT license](LICENSE)
 
-## 📁 Project Structure
+## Interface development
 
-```
-ai-recruit-pro/
-├── app/
-│   ├── blueprints/        # Auth, Owner, Candidate, Chatbot, Main
-│   ├── models/            # User, Job, Application
-│   ├── services/          # AI, RAG, Embeddings, Vector Store, Email
-│   ├── templates/         # Jinja2 templates with Tailwind
-│   ├── utils/             # Decorators, validators, helpers
-│   ├── config.py
-│   └── __init__.py        # App factory
-├── requirements.txt
-├── run.py
-└── README.md
-```
+Compiled CSS, Inter, Lucide icons and JavaScript are served from app/assets. To rebuild after template or style changes use Node 22 or later, run `npm ci --ignore-scripts` and then `npm run build`. Commit regenerated assets alongside the source changes. No Node runtime is needed on the server.
 
-## 🛡️ Security Features
-
-- Bcrypt password hashing
-- CSRF protection on all forms (Flask-WTF)
-- Role-based access control with custom decorators
-- Multi-tenant data isolation in vector store
-- Secure file upload with extension validation + safe filenames
-- SQL injection protection via SQLAlchemy ORM
-
-## 🌟 Highlights
-
-- **Multi-language support:** Chatbot understands English AND Roman Urdu queries
-- **Async email sending:** Background threads, zero HTTP blocking
-- **Auto-indexing:** Applications are vectorized at submission time
-- **Smart skill matching:** Handles synonyms (js→javascript, ml→machine learning)
-
-## 🚧 Roadmap
-
-- [ ] Cover letter generator
-- [ ] Interview scheduling integration
-- [ ] Bulk resume upload
-- [ ] Advanced analytics dashboard
-- [ ] Docker deployment
-- [ ] PostgreSQL production migration
-
-## 📝 License
-
-MIT License — feel free to use and adapt.
-
-## 👨‍💻 Author
-
-**Muhammad Tayyab Zunair** — [LinkedIn](https://www.linkedin.com/in/mtayyabzunair/) | [GitHub](https://github.com/Tayyabzunair)
-
----
-
-⭐ If you found this useful, please star the repo!
+In demo mode the home page opens sample recruiter and candidate workspaces with fictional records. Sign out and return to the home page to switch roles in the same browser. Data is temporary. Do not use personal information.

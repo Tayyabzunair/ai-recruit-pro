@@ -42,3 +42,6 @@ migrations/__pycache__/
 .pytest_cache/
 .coverage
 htmlcov/
+node_modules/
+release-secrets.json
+release-keys*.json

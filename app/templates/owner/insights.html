@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% block title %}Hiring insights · AI Recruit Pro{% endblock %}
+{% block content %}{% include 'components/navbar.html' %}
+<div class="desk insights">
+<header class="pagehead"><div><h1>Hiring insights</h1><p>Interview schedules and current application counts by role.</p></div><a href="/owner/pipeline/report.csv" class="linebtn"><i data-lucide="download"></i>Export summary</a></header>
+<div class="panels">
+<section class="surface"><h2 class="font-bold mb-4">Interview agenda · UTC</h2>
+{% for event,name in agenda %}<a class="block py-3 border-t" href="{{ url_for('owner.candidate_detail',app_id=event.application_id) }}">{{ event.starts.strftime('%d %b %Y · %H:%M') }} · {{ name }} {% if event.starts <= now %} · Feedback due{% endif %} →</a>
+{% else %}No interviews scheduled.{% endfor %}</section>
+<section class="surface"><h2 class="font-bold mb-4">Applications by job and stage</h2>
+ {% for title,stage,count in jobs %}<div class="insight-row"><span>{{ title }}</span><span class="pill {{ stage }}">{{ stage }}</span><strong>{{ count }}</strong></div>{% else %}No applications yet.{% endfor %}
+</section></div></div>{% endblock %}
